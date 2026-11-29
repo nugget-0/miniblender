@@ -113,7 +113,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 <header>
  <div class="brand"><i></i>Nugget Modeler<span id="pname" title="Switch project"></span></div>
  <div class="grp"><small>Add</small>
-  <button class="b" data-add="box">Cube</button><button class="b" data-add="sphere">Sphere</button><button class="b" data-add="cyl">Cylinder</button><button class="b" data-add="tube">Hollow Cyl</button><button class="b" data-add="cone">Cone</button><button class="b" data-add="pyr">Pyramid</button><button class="b" data-add="prism">Prism</button><button class="b" data-add="torus">Torus</button><button class="b" data-add="ico">Icosphere</button><button class="b" data-add="plane">Plane</button><button class="b" data-add="knot">Knot</button>
+  <button class="b" data-add="box">Cube</button><button class="b" data-add="sphere">Sphere</button><button class="b" data-add="cyl">Cylinder</button><button class="b" data-add="tube">Hollow Cyl</button><button class="b" data-add="cone">Cone</button><button class="b" data-add="pyr">Pyramid</button><button class="b" data-add="prism">Prism</button><button class="b" data-add="torus">Torus</button><button class="b" data-add="ico">Icosphere</button><button class="b" data-add="plane">Plane</button><button class="b" data-add="knot">Knot</button><button class="b" data-add="air">Air block</button>
  </div>
  <div class="grp"><small>Tool</small>
   <button class="b on" data-cmd="move">Move<kbd>W</kbd></button><button class="b" data-cmd="rotate">Rotate<kbd>E</kbd></button><button class="b" data-cmd="scale">Scale<kbd>R</kbd></button><button class="b" data-cmd="edit">Edit verts<kbd>Tab</kbd></button><button class="b" data-cmd="pivot">Pivot<kbd>P</kbd></button><button class="b" data-cmd="round">Round</button><button class="b" data-cmd="box">Box<kbd>hold T</kbd></button><button class="b" data-cmd="snap">Snap</button><button class="b" data-cmd="space">Local</button>
@@ -380,16 +380,17 @@ function syncFromMesh(o){
 }
 function makeMesh(o){
  const m=new THREE.Mesh(buildGeo(o),new THREE.MeshStandardMaterial({color:o.color,roughness:o.rough,metalness:o.metal,flatShading:!o.smooth,wireframe:o.wire||wireAll,side:THREE.DoubleSide,transparent:(o.opacity??1)<1,opacity:o.opacity??1,depthWrite:(o.opacity??1)>=1,emissive:o.color,emissiveIntensity:o.glow??0}));
- m.userData.id=o.id;applyT(o,m);m.visible=o.vis;return m;
+ m.userData.id=o.id;applyT(o,m);m.visible=o.vis;if(o.air)airLook(m.material);return m;
 }
 function updMat(o){
  const m=meshes.get(o.id);if(!m)return;const mt=m.material;
+ if(o.air)return airLook(mt);
  mt.color.set(o.color);mt.roughness=o.rough;mt.metalness=o.metal;mt.wireframe=o.wire||wireAll;
  mt.emissive.set(o.color);mt.emissiveIntensity=o.glow??0;
  const op=o.opacity??1,tr=op<1;mt.opacity=op;if(mt.transparent!==tr){mt.transparent=tr;mt.depthWrite=!tr;mt.needsUpdate=true}
  if(mt.flatShading!==!o.smooth){mt.flatShading=!o.smooth;mt.needsUpdate=true}
 }
-function replaceGeo(o){const m=meshes.get(o.id);if(!m)return;m.geometry.dispose();m.geometry=buildGeo(o)}
+function replaceGeo(o){const m=meshes.get(o.id);if(!m)return;uncarve(m);m.geometry.dispose();m.geometry=buildGeo(o);carveSoon()}
 function rebuildAll(){
  tc.detach();
  for(const m of meshes.values()){if(m.parent)m.parent.remove(m);m.geometry.dispose();m.material.dispose()}
@@ -397,10 +398,11 @@ function rebuildAll(){
  meshes.clear();gnodes.clear();
  for(const o of objs){if(isG(o))gnodes.set(o.id,makeGroupNode(o));else meshes.set(o.id,makeMesh(o))}
  for(const o of objs)pnode(o).add(N(o.id));
+ carveSoon();
 }
 function makeEditable(o){
  if(o.custom)return;
- const g=meshes.get(o.id).geometry;
+ const mm=meshes.get(o.id),g=mm.userData.base||mm.geometry;
  o.custom={p:Array.from(g.attributes.position.array,r4),i:g.index?Array.from(g.index.array):null};
  o.off=null; // the pivot offset is now baked into the vertices
 }
@@ -415,7 +417,7 @@ function dropToFloor(o){
 let undo=[],redo=[],last='';
 const snap=()=>JSON.stringify({objs,nid});
 function persist(){try{localStorage.setItem(KEY,last)}catch(e){}saveSoon()}
-function commit(){const s=snap();if(s===last)return;undo.push(last);if(undo.length>100)undo.shift();redo=[];last=s;persist();stats()}
+function commit(){carveSoon();const s=snap();if(s===last)return;undo.push(last);if(undo.length>100)undo.shift();redo=[];last=s;persist();stats()}
 function restore(s){
  if(edit)exitEdit(true);
  const d=JSON.parse(s);objs=d.objs;nid=d.nid;rebuildAll();
@@ -447,7 +449,7 @@ function select(id,add){
 /* ---------- objects ---------- */
 function addPrim(type){
  if(edit)exitEdit();
- const o=newObj(type);
+ const air=type==='air',o=newObj(air?'box':type,air?'Air':undefined);if(air)o.air=true;
  const t=orbit.target;o.pos=[r4(Math.round(t.x*2)/2),0,r4(Math.round(t.z*2)/2)];
  objs.push(o);const m=makeMesh(o);root.add(m);meshes.set(o.id,m);
  dropToFloor(o);select(o.id);commit();toast('Added '+o.name);
@@ -510,6 +512,7 @@ function enterEdit(){
  if(isG(o))return toast('Groups have no vertices. Pick a part inside it.');
  if(!effVis(o)||o.lock)return toast('Show and unlock the object to edit it');
  const fresh=!o.custom;makeEditable(o);if(fresh){replaceGeo(o);commit()}
+ clearTimeout(carveT);uncarve(meshes.get(o.id));
  const m=meshes.get(o.id),pa=m.geometry.attributes.position;
  const map=new Map(),groups=[],rep=[];
  for(let i=0;i<pa.count;i++){
@@ -530,7 +533,7 @@ function enterEdit(){
 function exitEdit(silent){
  if(!ed)return;
  ed.m.remove(ed.pts);ed.pts.geometry.dispose();ed.pts.material.dispose();ed.m.remove(ed.dummy);
- tc.detach();ed=null;edit=false;btns();if(!silent)select(sel);
+ tc.detach();ed=null;edit=false;btns();carveSoon();if(!silent)select(sel);
 }
 function toggleEdit(){edit?exitEdit():enterEdit()}
 function colorPts(){
@@ -960,6 +963,7 @@ function renderProps(){
  <label class="f"><span>Brightness</span><input type="range" id="pGlow" min="0" max="2" step="0.01" value="${o.glow??0}"></label>
  <label class="chk"><input type="checkbox" id="pSmooth" ${o.smooth?'checked':''}> Smooth shading</label>
  <label class="chk"><input type="checkbox" id="pWire" ${o.wire?'checked':''}> Wireframe</label>
+ <label class="chk"><input type="checkbox" id="pAir" ${o.air?'checked':''}> Air: carves its shape out of parts it touches (not exported)</label>
  <h3 class="s">Shape · ${o.custom?'Mesh':esc(PRIM[o.type].n)}</h3>${shape}
  <h3 class="s">Pivot</h3>
  <p class="mut">Rotation and scale happen around the pivot (yellow dot). Put it where the joint is, like a shoulder or a hinge.</p>
@@ -1002,6 +1006,7 @@ RP.addEventListener('change',e=>{
  if(t.id==='pName'){rename(o,t.value);return}
  if(t.id==='pSmooth'){o.smooth=t.checked;updMat(o)}
  else if(t.id==='pWire'){o.wire=t.checked;updMat(o)}
+ else if(t.id==='pAir'){o.air=t.checked;const m=meshes.get(o.id),tmp=makeMesh(o);m.material.dispose();m.material=tmp.material;tmp.geometry.dispose();uncarve(m);renderProps()}
  else if(t.dataset.k){
   const k=t.dataset.k;let v=parseFloat(t.value);if(!isFinite(v))return renderProps();
   if(k in IMIN)v=Math.min(k==='detail'?5:256,Math.max(IMIN[k],Math.round(v)));else v=Math.max(0.001,v);
@@ -1083,8 +1088,8 @@ const fname=()=>safe($('#fname').value)||'model';
 const f5=n=>+n.toFixed(5);
 function exportList(){
  const scope=document.querySelector('input[name=scope]:checked').value;
- if(scope==='sel'){const o=cur();if(!o)return[];return isG(o)?descOf(o.id).filter(k=>!isG(k)&&effVis(k)):[o]}
- return objs.filter(o=>!isG(o)&&effVis(o));
+ if(scope==='sel'){const o=cur();if(!o)return[];return isG(o)?descOf(o.id).filter(k=>!isG(k)&&!k.air&&effVis(k)):(o.air?[]:[o])}
+ return objs.filter(o=>!isG(o)&&!o.air&&effVis(o));
 }
 function buildOBJ(){
  const list=exportList(),mtl=$('#wmtl').checked,L=['# Nugget Modeler OBJ export','# objects: '+list.length];
@@ -1266,7 +1271,7 @@ function renderFrame(){
    const op=o.opacity??1;gm.transparent=op<1;gm.opacity=op;gm.depthWrite=op>=1;
    mats.set(m,m.material);m.material=gm;
   }
-  else if((o.opacity??1)<1){if(m.visible){m.visible=false;hid.push(m)}}else{mats.set(m,m.material);m.material=BLACK}}
+  else if((o.opacity??1)<1||o.air){if(m.visible){m.visible=false;hid.push(m)}}else{mats.set(m,m.material);m.material=BLACK}}
  for(const x of [grid,axes,pivMark,tc,sh,helper,...xhelp,ed&&ed.pts])if(x&&x.visible){x.visible=false;hid.push(x)}
  bloomComp.render();
  for(const [m,mt] of mats)m.material=mt;hid.forEach(x=>x.visible=true);
@@ -1291,6 +1296,79 @@ $('#dock').addEventListener('click',e=>{
 });
 // after adding a shape or running a menu command, close the menu sheet so the view is visible
 $('header').addEventListener('click',e=>{if(phone&&e.target.closest('[data-add],[data-cmd]')&&!e.target.closest('[data-cmd=phone]'))closeSheets()});
+
+/* ---------- Air blocks: subtract their shape from overlapping parts (BSP CSG, after csg.js by Evan Wallace, MIT) ---------- */
+const CSG=(()=>{
+ const EPS=1e-5;
+ class V{constructor(p,n){this.p=p;this.n=n}clone(){return new V(this.p.clone(),this.n.clone())}flip(){this.n.negate()}lerp(o,t){return new V(this.p.clone().lerp(o.p,t),this.n.clone().lerp(o.n,t))}}
+ class Pl{constructor(n,w){this.n=n;this.w=w}
+  static from(a,b,c){const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();return new Pl(n,n.dot(a))}
+  clone(){return new Pl(this.n.clone(),this.w)}flip(){this.n.negate();this.w=-this.w}
+  split(poly,cf,cb,f,b){
+   let all=0;const ty=poly.vs.map(v=>{const t=this.n.dot(v.p)-this.w,k=t<-EPS?2:t>EPS?1:0;all|=k;return k});
+   if(all===0)(this.n.dot(poly.pl.n)>0?cf:cb).push(poly);
+   else if(all===1)f.push(poly);
+   else if(all===2)b.push(poly);
+   else{const fs=[],bs=[],L=poly.vs.length;
+    for(let i=0;i<L;i++){const j=(i+1)%L,ti=ty[i],tj=ty[j],vi=poly.vs[i],vj=poly.vs[j];
+     if(ti!==2)fs.push(vi);if(ti!==1)bs.push(ti!==2?vi.clone():vi);
+     if((ti|tj)===3){const t=(this.w-this.n.dot(vi.p))/this.n.dot(vj.p.clone().sub(vi.p)),v=vi.lerp(vj,t);fs.push(v);bs.push(v.clone())}}
+    if(fs.length>=3)f.push(new Po(fs));if(bs.length>=3)b.push(new Po(bs))}
+  }}
+ class Po{constructor(vs){this.vs=vs;this.pl=Pl.from(vs[0].p,vs[1].p,vs[2].p)}clone(){return new Po(this.vs.map(v=>v.clone()))}flip(){this.vs.reverse().forEach(v=>v.flip());this.pl.flip()}}
+ class Nd{constructor(ps){this.pl=null;this.f=null;this.b=null;this.ps=[];if(ps)this.build(ps)}
+  invert(){for(const p of this.ps)p.flip();if(this.pl)this.pl.flip();if(this.f)this.f.invert();if(this.b)this.b.invert();const t=this.f;this.f=this.b;this.b=t}
+  clipPolygons(ps){if(!this.pl)return ps.slice();let f=[],b=[];for(const p of ps)this.pl.split(p,f,b,f,b);if(this.f)f=this.f.clipPolygons(f);b=this.b?this.b.clipPolygons(b):[];return f.concat(b)}
+  clipTo(t){this.ps=t.clipPolygons(this.ps);if(this.f)this.f.clipTo(t);if(this.b)this.b.clipTo(t)}
+  all(){let ps=this.ps.slice();if(this.f)ps=ps.concat(this.f.all());if(this.b)ps=ps.concat(this.b.all());return ps}
+  build(ps){if(!ps.length)return;if(!this.pl)this.pl=ps[0].pl.clone();const f=[],b=[];for(const p of ps)this.pl.split(p,this.ps,this.ps,f,b);
+   if(f.length){if(!this.f)this.f=new Nd();this.f.build(f)}if(b.length){if(!this.b)this.b=new Nd();this.b.build(b)}}}
+ function fromGeo(g,M){
+  const pa=g.attributes.position,na=g.attributes.normal,I=g.index?g.index.array:null,n=I?I.length:pa.count,nm=new THREE.Matrix3().getNormalMatrix(M),flip=M.determinant()<0,out=[];
+  const vx=i=>new V(new THREE.Vector3().fromBufferAttribute(pa,i).applyMatrix4(M),na?new THREE.Vector3().fromBufferAttribute(na,i).applyMatrix3(nm).normalize():new THREE.Vector3());
+  for(let t=0;t+2<n;t+=3){let a=I?I[t]:t,b=I?I[t+1]:t+1,c=I?I[t+2]:t+2;if(flip){const x=b;b=c;c=x}
+   const A=vx(a),B=vx(b),C=vx(c);if(B.p.clone().sub(A.p).cross(C.p.clone().sub(A.p)).lengthSq()<1e-14)continue;out.push(new Po([A,B,C]))}
+  return out}
+ function toGeo(ps,inv){
+  const nm=new THREE.Matrix3().getNormalMatrix(inv),flip=inv.determinant()<0,P=[],Nn=[],v=new THREE.Vector3();
+  for(const p of ps){const vs=flip?p.vs.slice().reverse():p.vs;
+   for(let i=1;i+1<vs.length;i++)for(const x of [vs[0],vs[i],vs[i+1]]){v.copy(x.p).applyMatrix4(inv);P.push(v.x,v.y,v.z);v.copy(x.n).applyMatrix3(nm).normalize();Nn.push(v.x,v.y,v.z)}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(Nn,3));
+  g.computeBoundingBox();g.computeBoundingSphere();return g}
+ function subtract(A,B){const a=new Nd(A.map(p=>p.clone())),b=new Nd(B.map(p=>p.clone()));
+  a.invert();a.clipTo(b);b.clipTo(a);b.invert();b.clipTo(a);b.invert();a.build(b.all());a.invert();return a.all()}
+ return{fromGeo,toGeo,subtract};
+})();
+function airLook(mt){mt.color.set('#6ec6ff');mt.emissiveIntensity=0;mt.wireframe=false;mt.transparent=true;mt.opacity=.28;mt.depthWrite=false;mt.needsUpdate=true}
+let carveT=0,carveWarned=false;
+function carveSoon(){clearTimeout(carveT);carveT=setTimeout(applyCarves,40)}
+function uncarve(m){if(!m||!m.userData.base)return;m.geometry.dispose();m.geometry=m.userData.base;delete m.userData.base;m.userData.carveSig=null}
+const tris=g=>(g.index?g.index.count:g.attributes.position.count)/3;
+const mSig=m=>m.matrixWorld.elements.map(x=>x.toFixed(4)).join(',');
+function applyCarves(){
+ if(edit)return;
+ const airs=[];
+ for(const o of objs){if(isG(o)||!o.air||!effVis(o))continue;const m=meshes.get(o.id);if(!m)continue;m.updateWorldMatrix(true,false);airs.push({o,m,b:new THREE.Box3().setFromObject(m)})}
+ for(const o of objs){
+  if(isG(o)||o.air)continue;const m=meshes.get(o.id);if(!m)continue;
+  m.updateWorldMatrix(true,false);
+  const base=m.userData.base||m.geometry;if(!base.boundingBox)base.computeBoundingBox();
+  const wb=base.boundingBox.clone().applyMatrix4(m.matrixWorld);
+  const hits=airs.filter(x=>x.b.intersectsBox(wb));
+  if(!hits.length){uncarve(m);continue}
+  const sig=base.uuid+'|'+mSig(m)+'|'+hits.map(h=>h.o.id+':'+h.m.geometry.uuid+':'+mSig(h.m)).join(';');
+  if(m.userData.carveSig===sig)continue;
+  if(tris(base)+hits.reduce((a,h)=>a+tris(h.m.geometry),0)>8000){if(!carveWarned){carveWarned=true;toast('Too many triangles to carve '+o.name+'. Use fewer segments.')}continue}
+  try{
+   let A=CSG.fromGeo(base,m.matrixWorld);
+   for(const h of hits)A=CSG.subtract(A,CSG.fromGeo(h.m.geometry,h.m.matrixWorld));
+   const g=CSG.toGeo(A,m.matrixWorld.clone().invert());
+   if(m.userData.base)m.geometry.dispose();else m.userData.base=m.geometry;
+   m.geometry=g;m.userData.carveSig=sig;
+  }catch(e){toast("Couldn't carve "+o.name)}
+ }
+ if(helper)helper.update();
+}
 
 /* ---------- Round tool: dots on a part's corners, tap one to round it off ---------- */
 let roundMode=false,roundR=0.15,corners=[];

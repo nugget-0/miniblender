@@ -122,7 +122,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
   <button class="b" data-cmd="undo">Undo</button><button class="b" data-cmd="redo">Redo</button><button class="b" data-cmd="dup">Duplicate</button><button class="b" data-cmd="del">Delete</button><button class="b" data-cmd="group">Group<kbd>Ctrl+G</kbd></button><button class="b" data-cmd="ungroup">Ungroup</button>
  </div>
  <div class="grp"><small>View</small>
-  <button class="b" data-cmd="vpersp">3D</button><button class="b" data-cmd="vtop">Top</button><button class="b" data-cmd="vfront">Front</button><button class="b" data-cmd="vright">Side</button><button class="b" data-cmd="focus">Focus<kbd>F</kbd></button><button class="b on" data-cmd="grid">Grid</button><button class="b on" data-cmd="axes">Axes</button><button class="b" data-cmd="wireall">Wire</button><button class="b" data-cmd="phone">Phone mode</button><button class="b" data-cmd="glowfx">Glow</button>
+  <button class="b" data-cmd="vpersp">3D</button><button class="b" data-cmd="vtop">Top</button><button class="b" data-cmd="vfront">Front</button><button class="b" data-cmd="vright">Side</button><button class="b" data-cmd="focus">Focus<kbd>F</kbd></button><button class="b on" data-cmd="grid">Grid</button><button class="b on" data-cmd="axes">Axes</button><button class="b on" data-cmd="airshow">Air</button><button class="b" data-cmd="wireall">Wire</button><button class="b" data-cmd="phone">Phone mode</button><button class="b" data-cmd="glowfx">Glow</button>
  </div>
  <div class="grp"><small>File</small>
   <button class="b" data-cmd="projects">Projects</button><button class="b pri" data-cmd="expjson">Export JSON</button><button class="b" data-cmd="export">Export…</button><button class="b" data-cmd="import">Import OBJ</button><button class="b" data-cmd="save">Save project</button><button class="b" data-cmd="open">Open project</button><button class="b" data-cmd="new">New project</button>
@@ -148,7 +148,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 <nav id="dock" aria-label="Phone tools">
  <button class="b" data-ph="menu">Menu</button><button class="b" data-ph="parts">Parts</button><button class="b" data-ph="props">Props</button><span class="sep"></span>
  <button class="b" data-cmd="move">Move</button><button class="b" data-cmd="rotate">Rotate</button><button class="b" data-cmd="scale">Scale</button><button class="b" data-cmd="pivot">Pivot</button><button class="b" data-cmd="round">Round</button><button class="b" data-cmd="edit">Verts</button><span class="sep"></span>
- <button class="b" data-ph="multi">Multi</button><button class="b" data-cmd="box">Box</button><button class="b" data-cmd="group">Group</button><span class="sep"></span>
+ <button class="b" data-ph="multi">Multi</button><button class="b" data-cmd="box">Box</button><button class="b" data-cmd="group">Group</button><button class="b on" data-cmd="airshow">Air</button><span class="sep"></span>
  <button class="b" data-cmd="undo">Undo</button><button class="b" data-cmd="redo">Redo</button><button class="b" data-cmd="dup">Copy</button><button class="b" data-cmd="del">Delete</button><button class="b" data-cmd="focus">Focus</button><span class="sep"></span>
  <button class="b" data-cmd="projects">Projects</button><button class="b pri" data-cmd="expjson">Export</button><button class="b" data-cmd="phone">PC mode</button>
 </nav>
@@ -380,7 +380,7 @@ function syncFromMesh(o){
 }
 function makeMesh(o){
  const m=new THREE.Mesh(buildGeo(o),new THREE.MeshStandardMaterial({color:o.color,roughness:o.rough,metalness:o.metal,flatShading:!o.smooth,wireframe:o.wire||wireAll,side:THREE.DoubleSide,transparent:(o.opacity??1)<1,opacity:o.opacity??1,depthWrite:(o.opacity??1)>=1,emissive:o.color,emissiveIntensity:o.glow??0}));
- m.userData.id=o.id;applyT(o,m);m.visible=o.vis;if(o.air)airLook(m.material);return m;
+ m.userData.id=o.id;applyT(o,m);m.visible=o.vis&&!(o.air&&airHidden);if(o.air)airLook(m.material);return m;
 }
 function updMat(o){
  const m=meshes.get(o.id);if(!m)return;const mt=m.material;
@@ -478,7 +478,7 @@ function del(){
 }
 function toggleVis(id){
  const o=id?objs.find(x=>x.id===id):cur();if(!o)return;
- o.vis=!o.vis;N(o.id).visible=o.vis;if(edit&&ed.o===o)exitEdit();select(sel);commit();
+ o.vis=!o.vis;N(o.id).visible=o.vis;airVis();if(edit&&ed.o===o)exitEdit();select(sel);commit();
 }
 function toggleLock(id){const o=objs.find(x=>x.id===id);if(!o)return;o.lock=!o.lock;if(edit&&ed.o===o)exitEdit();select(sel);commit()}
 function mirror(ax){const o=cur();if(!o)return;o.scl[ax]=-o.scl[ax];applyT(o,N(o.id));renderProps();commit();toast('Mirrored on '+'XYZ'[ax])}
@@ -711,7 +711,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
  if(edit){pickVert(px,py,e.shiftKey||multi||tapAdd);return}
  ndc.set(px/r.width*2-1,-(py/r.height)*2+1);ray.setFromCamera(ndc,camera);
  const add=e.shiftKey||e.ctrlKey||e.metaKey||tapAdd;
- const hits=ray.intersectObjects([...meshes.values()].filter(m=>effVis(byId(m.userData.id))),false);
+ const hits=ray.intersectObjects([...meshes.values()].filter(m=>m.visible&&effVis(byId(m.userData.id))),false);
  if(!hits.length){if(!add)select(null);return}
  // first click picks the outermost group, clicking again goes one level deeper down to the part
  const hit=byId(hits[0].object.userData.id),chain=[hit,...ancestors(hit)];
@@ -799,7 +799,7 @@ addEventListener('pointerup',()=>{
   vertGizmo();toast(ed.s.size+' vertices picked');return;
  }
  const ids=[];
- for(const [id,m] of meshes){const o=byId(id);if(!effVis(o))continue;m.updateWorldMatrix(true,false);if(inBox(new THREE.Box3().setFromObject(m).getCenter(v)))ids.push(id)}
+ for(const [id,m] of meshes){const o=byId(id);if(!effVis(o)||!m.visible)continue;m.updateWorldMatrix(true,false);if(inBox(new THREE.Box3().setFromObject(m).getCenter(v)))ids.push(id)}
  if(!ids.length){if(!b.add)select(null);return toast('Nothing inside the box')}
  if(!b.add)msel=new Set();ids.forEach(id=>msel.add(id));
  sel=ids[ids.length-1];select(sel);toast(`${msel.size} selected`);
@@ -1018,7 +1018,7 @@ RP.addEventListener('change',e=>{
 /* ---------- toolbar / commands ---------- */
 function setMode(m){pivMode=false;mode=m;tc.setMode(m);if(!edit)select(sel);btns();hint()}
 function btns(){
- const on={move:mode==='translate'&&!pivMode,rotate:mode==='rotate'&&!pivMode,scale:mode==='scale'&&!pivMode,edit,pivot:pivMode,box:boxMode,round:roundMode,phone,glowfx:glowOn,snap:snapOn,space:local,grid:grid.visible,axes:axes.visible,wireall:wireAll};
+ const on={move:mode==='translate'&&!pivMode,rotate:mode==='rotate'&&!pivMode,scale:mode==='scale'&&!pivMode,edit,pivot:pivMode,box:boxMode,round:roundMode,airshow:!airHidden,phone,glowfx:glowOn,snap:snapOn,space:local,grid:grid.visible,axes:axes.visible,wireall:wireAll};
  for(const b of document.querySelectorAll('header [data-cmd],#dock [data-cmd]'))if(b.dataset.cmd in on)b.classList.toggle('on',on[b.dataset.cmd]);
 }
 function hint(){
@@ -1045,6 +1045,7 @@ const CMD={
  sh_taper:()=>shapeOp('taper','Taper'),sh_twist:()=>shapeOp('twist','Twist'),sh_bend:()=>shapeOp('bend','Bend'),sh_spherize:()=>shapeOp('spherize','Spherize'),
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
+ airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},
  round:toggleRound,roundall:roundAll,
  group:groupSel,ungroup,selkids:selKids,desel:()=>select(null),
  vall:selAllVerts,vnone:()=>{if(ed){ed.s.clear();vertGizmo()}},vcollapse:collapse,
@@ -1339,7 +1340,9 @@ const CSG=(()=>{
   a.invert();a.clipTo(b);b.clipTo(a);b.invert();b.clipTo(a);b.invert();a.build(b.all());a.invert();return a.all()}
  return{fromGeo,toGeo,subtract};
 })();
-function airLook(mt){mt.color.set('#6ec6ff');mt.emissiveIntensity=0;mt.wireframe=false;mt.transparent=true;mt.opacity=.28;mt.depthWrite=false;mt.needsUpdate=true}
+function airLook(mt){mt.color.set('#6ec6ff');mt.emissive.set('#6ec6ff');mt.emissiveIntensity=.6;mt.wireframe=true;mt.transparent=true;mt.opacity=.85;mt.depthWrite=false;mt.needsUpdate=true}
+let airHidden=false;try{airHidden=localStorage.getItem('nugget-modeler-airhidden')==='1'}catch(e){}
+function airVis(){for(const [id,m] of meshes){const o=byId(id);if(o&&o.air)m.visible=o.vis&&!airHidden}}
 let carveT=0,carveWarned=false;
 function carveSoon(){clearTimeout(carveT);carveT=setTimeout(applyCarves,40)}
 function uncarve(m){if(!m||!m.userData.base)return;m.geometry.dispose();m.geometry=m.userData.base;delete m.userData.base;m.userData.carveSig=null}

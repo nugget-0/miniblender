@@ -462,7 +462,7 @@ function dup(){
  for(const tid of tops){
   const o=byId(tid),idMap=new Map(),src=[o,...(isG(o)?descOf(o.id):[])];
   const copies=src.map(s=>{const c=JSON.parse(JSON.stringify(s));idMap.set(s.id,c.id=nid++);c.lock=false;return c});
-  copies.forEach((c,i)=>{if(i)c.parent=idMap.get(c.parent)});
+  copies.forEach((c,i)=>{if(i)c.parent=idMap.get(c.parent);if(c.airTarget!=null&&idMap.has(c.airTarget))c.airTarget=idMap.get(c.airTarget)});
   copies[0].name=uniqueName(o.name); // parts inside keep their names so games can find them
   objs.push(...copies);newTops.push(copies[0].id);
  }
@@ -964,6 +964,7 @@ function renderProps(){
  <label class="chk"><input type="checkbox" id="pSmooth" ${o.smooth?'checked':''}> Smooth shading</label>
  <label class="chk"><input type="checkbox" id="pWire" ${o.wire?'checked':''}> Wireframe</label>
  <label class="chk"><input type="checkbox" id="pAir" ${o.air?'checked':''}> Air: carves its shape out of parts it touches (not exported)</label>
+ ${o.air?`<label class="f"><span>Only cuts</span><select id="pAirT"><option value="">Every part it touches</option>${objs.filter(x=>x!==o&&!x.air).map(x=>`<option value="${x.id}" ${o.airTarget===x.id?'selected':''}>${isG(x)?'Group: ':''}${esc(x.name)}</option>`).join('')}${o.airTarget!=null&&!byId(o.airTarget)?'<option value="" selected>(target was deleted)</option>':''}</select></label>`:''}
  <h3 class="s">Shape · ${o.custom?'Mesh':esc(PRIM[o.type].n)}</h3>${shape}
  <h3 class="s">Pivot</h3>
  <p class="mut">Rotation and scale happen around the pivot (yellow dot). Put it where the joint is, like a shoulder or a hinge.</p>
@@ -1006,6 +1007,7 @@ RP.addEventListener('change',e=>{
  if(t.id==='pName'){rename(o,t.value);return}
  if(t.id==='pSmooth'){o.smooth=t.checked;updMat(o)}
  else if(t.id==='pWire'){o.wire=t.checked;updMat(o)}
+ else if(t.id==='pAirT'){o.airTarget=t.value===''?null:+t.value;toast(o.airTarget==null?'Cuts every part it touches':'Only cuts '+byId(o.airTarget).name)}
  else if(t.id==='pAir'){o.air=t.checked;const m=meshes.get(o.id),tmp=makeMesh(o);m.material.dispose();m.material=tmp.material;tmp.geometry.dispose();uncarve(m);renderProps()}
  else if(t.dataset.k){
   const k=t.dataset.k;let v=parseFloat(t.value);if(!isFinite(v))return renderProps();
@@ -1357,7 +1359,7 @@ function applyCarves(){
   m.updateWorldMatrix(true,false);
   const base=m.userData.base||m.geometry;if(!base.boundingBox)base.computeBoundingBox();
   const wb=base.boundingBox.clone().applyMatrix4(m.matrixWorld);
-  const hits=airs.filter(x=>x.b.intersectsBox(wb));
+  const hits=airs.filter(x=>x.b.intersectsBox(wb)&&(x.o.airTarget==null||x.o.airTarget===o.id||ancestors(o).some(a=>a.id===x.o.airTarget)));
   if(!hits.length){uncarve(m);continue}
   const sig=base.uuid+'|'+mSig(m)+'|'+hits.map(h=>h.o.id+':'+h.m.geometry.uuid+':'+mSig(h.m)).join(';');
   if(m.userData.carveSig===sig)continue;

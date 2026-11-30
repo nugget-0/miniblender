@@ -1037,7 +1037,10 @@ function renderProps(){
   <label class="f"><span>Colour all</span><input type="color" id="mCol" value="${(selParts()[0]||{}).color||'#ffffff'}"></label>${swatchUI((selParts()[0]||{}).color)}
   <label class="f"><span>Opacity all</span><input type="range" id="mOpa" min="0" max="1" step="0.01" value="${(selParts()[0]||{}).opacity??1}"></label>
   <label class="f"><span>Brightness all</span><input type="range" id="mGlow" min="0" max="2" step="0.01" value="${(selParts()[0]||{}).glow??0}"></label>
-  <label class="f"><span>Move into</span>${parentSel(o,[...msel])}</label>
+  <h3 class="s">Copy all as another shape</h3>
+ <label class="f"><span>Shape</span>${shapeSel()}</label>
+ <div class="tools"><button class="b" data-cmd="dupas">Copy as this shape</button><button class="b" data-cmd="swapas">Change to this shape</button></div>
+ <label class="f"><span>Move into</span>${parentSel(o,[...msel])}</label>
   <p class="mut">Shift or Ctrl-click to add or remove items.</p>`;return;
  }
  if(isG(o)){
@@ -1079,6 +1082,9 @@ function renderProps(){
  <p class="mut">Rotation and scale happen around the pivot (yellow dot). Put it where the joint is, like a shoulder or a hinge.</p>
  <div class="tools"><button class="b ${pivMode?'on':''}" data-cmd="pivot">${pivMode?'Done placing':'Place pivot'}</button><button class="b" data-cmd="ocenter">To centre</button><button class="b" data-cmd="obottom">To bottom</button><button class="b" data-cmd="otop">To top</button><button class="b" data-cmd="oworld">To world 0,0,0</button></div>
  <h3 class="s">Tools</h3>
+ <h3 class="s">Copy as another shape</h3>
+ <label class="f"><span>Shape</span>${shapeSel()}</label>
+ <div class="tools"><button class="b" data-cmd="dupas">Copy as this shape</button><button class="b" data-cmd="swapas">Change to this shape</button></div>
  <div class="tools"><button class="b" data-cmd="edit">Edit vertices</button><button class="b" data-cmd="floor">Drop to floor</button><button class="b" data-cmd="reset">Reset transform</button><button class="b" data-cmd="apply">Apply transform</button></div>
  <div class="tools"><button class="b" data-cmd="mx">Mirror X</button><button class="b" data-cmd="my">Mirror Y</button><button class="b" data-cmd="mz">Mirror Z</button></div>
  <h3 class="s">Round corners</h3>
@@ -1104,6 +1110,32 @@ function palSave(){const p=selParts()[0];if(!p)return;const c=p.color.toLowerCas
 function eyeDrop(){if(!selParts().length)return toast('Select the part(s) to recolour first');eyeMode=!eyeMode;renderProps();hint();if(eyeMode)toast('Now tap the part whose colour you want')}
 $('#right').addEventListener('click',e=>{const b=e.target.closest('[data-col]');if(b)applyColour(b.dataset.col)});
 $('#right').addEventListener('contextmenu',e=>{const b=e.target.closest('[data-saved]');if(!b)return;e.preventDefault();palette=palette.filter(c=>c!==b.dataset.col);savePal();renderProps();toast('Removed from saved colours')});
+/* ---------- copy / change a part into another shape that fills the same space ---------- */
+let asType='sphere';
+const shapeSel=()=>`<select id="asType">${Object.keys(PRIM).map(k=>`<option value="${k}" ${k===asType?'selected':''}>${esc(PRIM[k].n)}</option>`).join('')}</select>`;
+function dupAs(replace){
+ const parts=selParts();if(!parts.length)return toast('Select a part first');if(edit)exitEdit(true);
+ const made=[];
+ for(const o of parts){
+  const m=meshes.get(o.id),g0=m.userData.base||m.geometry;g0.computeBoundingBox();
+  const s0=g0.boundingBox.getSize(new THREE.Vector3()),c0=g0.boundingBox.getCenter(new THREE.Vector3());
+  const n=newObj(asType,replace?undefined:undefined);
+  const g1=PRIM[asType].g(n.params);g1.computeBoundingBox();const s1=g1.boundingBox.getSize(new THREE.Vector3()),c1=g1.boundingBox.getCenter(new THREE.Vector3());g1.dispose();
+  // same look and place
+  Object.assign(n,{color:o.color,rough:o.rough,metal:o.metal,opacity:o.opacity,glow:o.glow,air:o.air,airTarget:o.airTarget,vis:o.vis,parent:o.parent??null,rot:o.rot.slice()});
+  if(replace)n.name=o.name;
+  // stretch the new shape so its box matches the old part's box (flat shapes keep their own thickness)
+  n.scl=[0,1,2].map(k=>{const a=s0.getComponent(k),b=s1.getComponent(k);return r4(a<1e-6||b<1e-6?o.scl[k]:o.scl[k]*a/b)});
+  const R=new THREE.Euler(o.rot[0]*D2R,o.rot[1]*D2R,o.rot[2]*D2R);
+  const d=new THREE.Vector3(c0.x*o.scl[0]-c1.x*n.scl[0],c0.y*o.scl[1]-c1.y*n.scl[1],c0.z*o.scl[2]-c1.z*n.scl[2]).applyEuler(R);
+  n.pos=[o.pos[0]+d.x,o.pos[1]+d.y,o.pos[2]+d.z].map(r4);
+  const i=objs.indexOf(o);
+  if(replace){objs.splice(i,1,n);objs.filter(x=>x.airTarget===o.id).forEach(x=>x.airTarget=n.id)}else objs.splice(i+1,0,n);
+  made.push(n.id);
+ }
+ rebuildAll();msel=new Set(made);sel=made[made.length-1];select(sel);commit();
+ toast((replace?'Changed to ':'Copied as ')+PRIM[asType].n+(made.length>1?` (${made.length} parts)`:''));
+}
 const RP=$('#right');
 RP.addEventListener('input',e=>{
  const t=e.target,o=cur();
@@ -1111,6 +1143,7 @@ RP.addEventListener('input',e=>{
  if(t.id==='shAmt'){shAmt=parseFloat(t.value)||0;return}
  if(t.id==='shAx'){shAx=+t.value;return}
  if(t.id==='roundR'){roundR=Math.max(0.01,parseFloat(t.value)||0.15);return}
+ if(t.id==='asType'){asType=t.value;return}
  if(t.id==='pullOn'){pullOn=t.checked;return}
  if(t.id==='pullR'){pullR=+t.value;return}
  if(t.id==='softR'){softR=Math.max(0,parseFloat(t.value)||0);return}
@@ -1126,7 +1159,7 @@ RP.addEventListener('input',e=>{
  else if(t.id==='pGlow'){o.glow=+t.value;updMat(o)}
 });
 RP.addEventListener('change',e=>{
- const t=e.target,o=cur();if(!o||['multi','noiseAmt','shAmt','shAx','softR','pullOn','pullR','roundR'].includes(t.id))return;
+ const t=e.target,o=cur();if(!o||['multi','noiseAmt','shAmt','shAx','softR','pullOn','pullR','roundR','asType'].includes(t.id))return;
  if(t.id==='pParent'){reparent(t.dataset.ids.split(',').map(Number),t.value===''?null:+t.value);return}
  if(t.id==='pName'){rename(o,t.value);return}
  if(t.id==='pSmooth'){o.smooth=t.checked;updMat(o)}
@@ -1173,7 +1206,7 @@ const CMD={
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
  airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},
- palsave:palSave,eyedrop:eyeDrop,
+ palsave:palSave,eyedrop:eyeDrop,dupas:()=>dupAs(false),swapas:()=>dupAs(true),
  round:toggleRound,roundall:roundAll,
  group:groupSel,ungroup,selkids:selKids,desel:()=>select(null),
  vall:selAllVerts,vnone:()=>{if(ed){ed.s.clear();vertGizmo()}},vcollapse:collapse,

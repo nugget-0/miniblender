@@ -127,6 +127,8 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
  <div class="grp"><small>Add</small>
   <button class="b" data-add="box">Cube</button><button class="b" data-add="sphere">Sphere</button><button class="b" data-add="cyl">Cylinder</button><button class="b" data-add="tube">Hollow Cyl</button><button class="b" data-add="sausage">Sausage</button><button class="b" data-add="cone">Cone</button><button class="b" data-add="pyr">Pyramid</button><button class="b" data-add="prism">Prism</button><button class="b" data-add="torus">Torus</button><button class="b" data-add="ico">Icosphere</button><button class="b" data-add="plane">Plane</button><button class="b" data-add="knot">Knot</button><button class="b" data-add="air">Air block</button>
  </div>
+ <div class="grp"><small>More</small><button class="b" data-add="roundbox">Rounded Box</button><button class="b" data-add="wedge">Wedge</button><button class="b" data-add="dome">Dome</button><button class="b" data-add="arch">Arch</button><button class="b" data-add="spring">Spring</button><button class="b" data-add="star">Star</button><button class="b" data-add="heart">Heart</button><button class="b" data-add="gear">Gear</button><button class="b" data-add="plus">Plus</button><button class="b" data-add="egg">Egg</button><button class="b" data-add="teardrop">Teardrop</button><button class="b" data-add="gem">Gem</button>
+ </div>
  <div class="grp"><small>Tool</small>
   <button class="b on" data-cmd="move">Move<kbd>W</kbd></button><button class="b" data-cmd="rotate">Rotate<kbd>E</kbd></button><button class="b" data-cmd="scale">Scale<kbd>R</kbd></button><button class="b" data-cmd="edit">Edit verts<kbd>Tab</kbd></button><button class="b" data-cmd="pivot">Pivot<kbd>P</kbd></button><button class="b" data-cmd="round">Round</button><button class="b" data-cmd="box">Box<kbd>hold T</kbd></button><button class="b" data-cmd="snap">Snap</button><button class="b" data-cmd="space">Local</button>
  </div>
@@ -229,7 +231,45 @@ const ICON={eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
  folder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
  unlock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" opacity=".5"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>'};
 
+const shp=pts=>{const s=new THREE.Shape();pts.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));return s};
+const ext=(shape,d)=>{const g=new THREE.ExtrudeGeometry(shape,{depth:Math.max(.001,d),bevelEnabled:false,curveSegments:12});g.translate(0,0,-d/2);return g};
+const lathe=(pts,seg)=>new THREE.LatheGeometry(pts.map(([x,y])=>new THREE.Vector2(Math.max(0,x),y)),Math.max(3,Math.round(seg)));
+class Helix extends THREE.Curve{constructor(R,h,c){super();this.R=R;this.h=h;this.c=c}getPoint(t,o=new THREE.Vector3()){const a=t*this.c*Math.PI*2;return o.set(Math.cos(a)*this.R,(t-.5)*this.h,Math.sin(a)*this.R)}}
+const sizeRS=(p,a,S)=>{p[['w','h','d'][a]]=Math.max(.02,S)};
 const PRIM={
+ roundbox:{n:'Rounded Box',p:{w:1,h:1,d:1,r:.15,seg:4},rs:sizeRS,g:p=>{
+  // a box whose grid is packed near the edges, then pushed onto a rounded surface; corners stay round at any size
+  const r=Math.max(.002,Math.min(p.r,Math.min(p.w,p.h,p.d)/2-.001)),n=Math.max(1,Math.round(p.seg)),N=2*n+1,S=[p.w,p.h,p.d];
+  const g=new THREE.BoxGeometry(p.w,p.h,p.d,N,N,N),a=g.attributes.position.array,nr=g.attributes.normal.array;
+  for(let i=0;i<a.length;i+=3){const m=[0,0,0],q=[0,0,0],d=[0,0,0];
+   for(let k=0;k<3;k++){const L=S[k],idx=Math.round((a[i+k]+L/2)/L*N);m[k]=idx<=n?-L/2+r*idx/n:L/2-r*(N-idx)/n;const hx=L/2-r;q[k]=Math.max(-hx,Math.min(hx,m[k]));d[k]=m[k]-q[k]}
+   const l=Math.hypot(...d)||1;for(let k=0;k<3;k++){a[i+k]=q[k]+d[k]/l*r;nr[i+k]=d[k]/l}}
+  g.computeBoundingBox();g.computeBoundingSphere();return g}},
+ wedge:{n:'Wedge',p:{w:1,h:1,d:1},rs:sizeRS,g:p=>{
+  const x=p.w/2,y=p.h/2,z=p.d/2,A=[-x,-y,-z],B=[x,-y,-z],C=[x,-y,z],D=[-x,-y,z],E=[-x,y,-z],F=[x,y,-z];
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([A,B,C,A,C,D,A,E,F,A,F,B,D,C,F,D,F,E,A,D,E,B,F,C].flat(),3));g.computeVertexNormals();return g}},
+ dome:{n:'Dome',p:{r:.6,ws:24,hs:10},g:p=>{const pts=[[0,0],[p.r,0]],q=Math.max(2,Math.round(p.hs));for(let i=1;i<=q;i++){const a=i/q*Math.PI/2;pts.push([p.r*Math.cos(a),p.r*Math.sin(a)])}return lathe(pts,p.ws)}},
+ arch:{n:'Arch',p:{R:.6,t:.15,arc:180,rs:12,ts:32},g:p=>new THREE.TorusGeometry(p.R,p.t,p.rs,p.ts,Math.max(1,Math.min(360,p.arc))*Math.PI/180)},
+ spring:{n:'Spring',p:{R:.4,t:.06,coils:5,h:1.2},
+  rs:(p,a,S)=>{if(a===1)p.h=Math.max(.05,S-2*p.t);else p.R=Math.max(p.t*1.5,S/2-p.t)},
+  g:p=>new THREE.TubeGeometry(new Helix(p.R,p.h,p.coils),Math.max(12,Math.round(p.coils*32)),Math.max(.005,p.t),8,false)},
+ star:{n:'Star',p:{r:.6,ri:.28,points:5,d:.25},
+  rs:(p,a,S,S0)=>{if(a===2)p.d=Math.max(.01,S);else{const k=S/S0;p.r*=k;p.ri*=k}},
+  g:p=>{const n=Math.max(3,Math.round(p.points)),pts=[];for(let i=0;i<2*n;i++){const rr=i%2?p.ri:p.r,a=i/(2*n)*Math.PI*2+Math.PI/2;pts.push([Math.cos(a)*rr,Math.sin(a)*rr])}return ext(shp(pts),p.d)}},
+ heart:{n:'Heart',p:{size:1,d:.3},
+  rs:(p,a,S,S0)=>{if(a===2)p.d=Math.max(.01,S);else p.size*=S/S0},
+  g:p=>{const s=new THREE.Shape();s.moveTo(5,5);s.bezierCurveTo(5,5,4,0,0,0);s.bezierCurveTo(-6,0,-6,7,-6,7);s.bezierCurveTo(-6,11,-3,15.4,5,19);s.bezierCurveTo(12,15.4,16,11,16,7);s.bezierCurveTo(16,7,16,0,10,0);s.bezierCurveTo(7,0,5,5,5,5);
+   const g=new THREE.ExtrudeGeometry(s,{depth:20*Math.max(.001,p.d)/Math.max(.01,p.size),bevelEnabled:false,curveSegments:16});g.rotateZ(Math.PI);g.scale(p.size/20,p.size/20,p.size/20);g.center();return g}},
+ gear:{n:'Gear',p:{r:.5,teeth:12,tooth:.12,hole:.15,d:.2},
+  rs:(p,a,S,S0)=>{if(a===2)p.d=Math.max(.01,S);else{const k=S/S0;p.r*=k;p.tooth*=k;p.hole*=k}},
+  g:p=>{const n=Math.max(3,Math.round(p.teeth)),pts=[];for(let i=0;i<n;i++)for(const [f,rr] of [[0,p.r],[.2,p.r+p.tooth],[.5,p.r+p.tooth],[.7,p.r]]){const a=(i+f)/n*Math.PI*2;pts.push([Math.cos(a)*rr,Math.sin(a)*rr])}
+   const s=shp(pts);if(p.hole>0&&p.hole<p.r){const h=new THREE.Path();h.absarc(0,0,p.hole,0,Math.PI*2,true);s.holes.push(h)}return ext(s,p.d)}},
+ plus:{n:'Plus',p:{s:1,t:.32,d:.3},
+  rs:(p,a,S)=>{if(a===2)p.d=Math.max(.01,S);else p.s=Math.max(.05,S)},
+  g:p=>{const h=p.s/2,a=Math.min(p.t,p.s)/2;return ext(shp([[-a,h],[a,h],[a,a],[h,a],[h,-a],[a,-a],[a,-h],[-a,-h],[-a,-a],[-h,-a],[-h,a],[-a,a]]),p.d)}},
+ egg:{n:'Egg',p:{r:.4,h:1,seg:24},g:p=>{const pts=[];for(let i=0;i<=24;i++){const t=i/24*Math.PI;pts.push([p.r*Math.sin(t)*(1+.18*Math.cos(t)),-Math.cos(t)*p.h/2])}return lathe(pts,p.seg)}},
+ teardrop:{n:'Teardrop',p:{r:.4,h:1,seg:24},g:p=>{const pts=[];for(let i=0;i<=24;i++){const t=i/24*Math.PI;pts.push([1.3*p.r*Math.sin(t)*Math.cos(t/2),-Math.cos(t)*p.h/2])}return lathe(pts,p.seg)}},
+ gem:{n:'Gem',p:{r:.5,h:.8,seg:8},g:p=>lathe([[0,-p.h*.65],[p.r,0],[p.r*.62,p.h*.35],[0,p.h*.35]],p.seg)},
  box:{n:'Cube',p:{w:1,h:1,d:1,seg:1},g:p=>new THREE.BoxGeometry(p.w,p.h,p.d,p.seg,p.seg,p.seg)},
  sphere:{n:'Sphere',p:{r:.6,ws:24,hs:16},g:p=>new THREE.SphereGeometry(p.r,p.ws,p.hs)},
  cyl:{n:'Cylinder',p:{rt:.5,rb:.5,h:1,seg:24},g:p=>new THREE.CylinderGeometry(p.rt,p.rb,p.h,p.seg)},
@@ -237,7 +277,7 @@ const PRIM={
   // a ring-shaped profile spun around the Y axis: outer wall, top rim, inner wall, bottom rim
   const ro=Math.max(.002,p.ro),ri=Math.min(Math.max(.001,p.ri),ro-.001),h=p.h/2;
   return new THREE.LatheGeometry([new THREE.Vector2(ri,-h),new THREE.Vector2(ro,-h),new THREE.Vector2(ro,h),new THREE.Vector2(ri,h),new THREE.Vector2(ri,-h)],p.seg)}},
- sausage:{n:'Sausage',p:{len:2,r:.35,seg:16},g:p=>{
+ sausage:{n:'Sausage',p:{len:2,r:.35,seg:16},rs:(p,a,S)=>{if(a===0)p.len=Math.max(2*p.r,S);else{p.r=Math.max(.01,S/2);p.len=Math.max(p.len,2*p.r)}},g:p=>{
   // a capsule along X: round cap, straight middle, round cap
   if(!isFinite(p.r)||p.r<=0)p.r=.35;if(!isFinite(p.len))p.len=2; // repair broken numbers
   const r=Math.max(.005,p.r),h=Math.max(0,p.len-2*r)/2,q=8,pts=[];
@@ -252,9 +292,9 @@ const PRIM={
  plane:{n:'Plane',p:{w:2,h:2,seg:1},g:p=>new THREE.PlaneGeometry(p.w,p.h,p.seg,p.seg).rotateX(-Math.PI/2)},
  knot:{n:'Knot',p:{r:.5,t:.15,ts:96,rs:12,p:2,q:3},g:p=>new THREE.TorusKnotGeometry(p.r,p.t,p.ts,p.rs,p.p,p.q)}
 };
-const LBL={w:'Width',h:'Height',d:'Depth',seg:'Segments',r:'Radius',ws:'Width segs',hs:'Height segs',rt:'Top radius',len:'Length',ro:'Outer radius',ri:'Inner radius',rb:'Bottom radius',R:'Ring radius',t:'Thickness',rs:'Radial segs',ts:'Tube segs',sides:'Sides',detail:'Detail',p:'Winds P',q:'Winds Q'};
-const IMIN={seg:1,ws:3,hs:2,rs:2,ts:3,sides:3,detail:0,p:1,q:1};
-const SMOOTH=new Set(['sausage','sphere','cyl','cone','torus','knot','custom']);
+const LBL={w:'Width',h:'Height',d:'Depth',seg:'Segments',r:'Radius',ws:'Width segs',hs:'Height segs',rt:'Top radius',points:'Points',size:'Size',teeth:'Teeth',tooth:'Tooth size',hole:'Hole',coils:'Coils',arc:'Arc°',s:'Size',len:'Length',ro:'Outer radius',ri:'Inner radius',rb:'Bottom radius',R:'Ring radius',t:'Thickness',rs:'Radial segs',ts:'Tube segs',sides:'Sides',detail:'Detail',p:'Winds P',q:'Winds Q'};
+const IMIN={points:3,teeth:3,seg:1,ws:3,hs:2,rs:2,ts:3,sides:3,detail:0,p:1,q:1};
+const SMOOTH=new Set(['roundbox','dome','arch','spring','heart','egg','teardrop','sausage','sphere','cyl','cone','torus','knot','custom']);
 
 /* ---------- three setup ---------- */
 const vp=$('#vp');
@@ -794,7 +834,7 @@ addEventListener('pointermove',e=>{
  const s0=D.scl0.getComponent(D.a),L0=D.L*Math.abs(s0);if(L0<1e-6)return;
  let L1=L0+(sym?2*t:t);if(snapOn)L1=Math.round(L1/.25)*.25;L1=Math.max(.01,L1);
  const s1=s0*L1/L0;
- if(D.o.type==='sausage'&&!D.o.custom)return sausageDrag(D,L1,L0,sym);
+ if(!D.o.custom&&PRIM[D.o.type]&&PRIM[D.o.type].rs)return smartDrag(D,L1,L0,sym);
  // the opposite side (or the middle, when symmetric) stays fixed in the world
  const lo=D.b.min.getComponent(D.a),hi=D.b.max.getComponent(D.a),c=sym?(lo+hi)/2:(D.s>0?lo:hi);
  const off=new THREE.Vector3().setComponent(D.a,(s0-s1)*c).applyQuaternion(D.m.quaternion);
@@ -836,13 +876,16 @@ addEventListener('pointerup',()=>{
  if(!b.add)msel=new Set();ids.forEach(id=>msel.add(id));
  sel=ids[ids.length-1];select(sel);toast(`${msel.size} selected`);
 });
-function sausageDrag(D,L1,L0,sym){
- const o=D.o,k=Math.abs(D.scl0.getComponent(D.a))||1,P=D.sp||(D.sp={...o.params});
- if(D.a===0)o.params.len=r4(Math.max(2*P.r,L1/k)); // the long side: longer or shorter
- else{o.params.r=r4(Math.max(.01,L1/k/2));o.params.len=r4(Math.max(P.len,2*o.params.r))} // the other sides: thicker or thinner, still round
+function smartDrag(D,L1,L0,sym){
+ // reshape by changing the shape's own settings instead of stretching it
+ const o=D.o,s0=D.scl0.getComponent(D.a),k=Math.abs(s0)||1,P=D.sp||(D.sp=JSON.parse(JSON.stringify(o.params)));
+ o.params={...P};PRIM[o.type].rs(o.params,D.a,L1/k,L0/k);
+ for(const key in o.params)if(typeof o.params[key]==='number')o.params[key]=r4(o.params[key]);
  replaceGeo(o);
- const newW=(D.a===0?o.params.len:2*o.params.r)*k,shift=sym?0:D.s*(newW-L0)/2; // keep the far side where it was
- D.m.position.copy(D.pos0).add(new THREE.Vector3().setComponent(D.a,shift).applyQuaternion(D.m.quaternion));
+ const g=meshes.get(o.id).geometry;g.computeBoundingBox();const nb=g.boundingBox;
+ const lo=D.b.min.getComponent(D.a),hi=D.b.max.getComponent(D.a),nlo=nb.min.getComponent(D.a),nhi=nb.max.getComponent(D.a);
+ const shift=sym?((lo+hi)-(nlo+nhi))/2:(D.s>0?lo-nlo:hi-nhi); // keep the far side (or the middle) where it was
+ D.m.position.copy(D.pos0).add(new THREE.Vector3().setComponent(D.a,shift*s0).applyQuaternion(D.m.quaternion));
  syncFromMesh(o);fillT(o);
 }
 function drawBox(){const s=boxEl.style;s.display='block';s.left=Math.min(box.x0,box.x1)+'px';s.top=Math.min(box.y0,box.y1)+'px';s.width=Math.abs(box.x1-box.x0)+'px';s.height=Math.abs(box.y1-box.y0)+'px'}

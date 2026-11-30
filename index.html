@@ -543,7 +543,7 @@ function persist(){try{localStorage.setItem(KEY,last)}catch(e){}saveSoon()}
 function commit(){carveSoon();const s=snap();if(s===last)return;undo.push(last);if(undo.length>100)undo.shift();redo=[];last=s;persist();stats()}
 function restore(s){
  if(edit)exitEdit(true);
- const d=JSON.parse(s);objs=d.objs;nid=d.nid;anims=d.anims||{};if(curAnim&&!anims[curAnim])curAnim=Object.keys(anims)[0]||null;rebuildAll();if(animOn)renderAnimUI();
+ const d=JSON.parse(s);objs=d.objs;nid=d.nid;anims=d.anims||{};if(curAnim&&!anims[curAnim])curAnim=Object.keys(anims)[0]||null;rebuildAll();if(animOn){renderAnimUI();applyPose()}
  if(!cur())sel=null;select(sel);persist();
 }
 function doUndo(){if(!undo.length)return toast('Nothing to undo');redo.push(last);last=undo.pop();restore(last);toast('Undo')}
@@ -594,6 +594,7 @@ function dup(){
 }
 function del(){
  if(edit)return delVerts();
+ if(animOn)return delKey();
  const ids=new Set(msel.size?msel:(sel!=null?[sel]:[]));if(!ids.size)return;
  for(const id of [...ids])descOf(id).forEach(d=>ids.add(d.id));
  const one=ids.size===1?byId([...ids][0]).name:ids.size+' items';
@@ -1272,6 +1273,7 @@ addEventListener('keydown',e=>{
  const map={w:CMD.move,e:CMD.rotate,r:CMD.scale,f:focus,p:togglePivot,h:()=>toggleVis(),delete:del,backspace:del,x:del,a:selAllVerts,g:CMD.grid};
  if(animOn&&k===' '){e.preventDefault();togglePlay();return}
  if(animOn&&k==='k'){addKey([...msel]);return}
+ if(animOn&&(k==='delete'||k==='backspace'||k==='x')){e.preventDefault();delKey();return}
  if(k==='tab'){e.preventDefault();toggleEdit();return}
  if(k==='escape'){if(!$('#modal').hidden)$('#modal').hidden=true;else if(edit)exitEdit();else select(null);return}
  if(map[k]){e.preventDefault();map[k]()}
@@ -1824,16 +1826,19 @@ function addKey(ids){
  const a=curA();if(!a)return toast('Make an animation first');
  ids=ids.filter(id=>N(id));if(!ids.length)return toast('Select a part or group to key');
  for(const id of ids){const T=a.tracks[id]||(a.tracks[id]=[]),k={t:r4(animT),...keyOf(N(id))},j=T.findIndex(x=>Math.abs(x.t-k.t)<.005);if(j>=0)T[j]=k;else{T.push(k);T.sort((x,y)=>x.t-y.t)}}
- commit();renderKeys();toast(`Key at ${animT.toFixed(2)}s`);
+ commit();renderKeys();updTime();toast(`Key at ${animT.toFixed(2)}s`);
 }
 function delKey(){
  const a=curA();if(!a)return;let n=0;
  for(const id of msel){const T=a.tracks[id];if(!T)continue;const L=T.length;a.tracks[id]=T.filter(k=>Math.abs(k.t-animT)>=.005);n+=L-a.tracks[id].length;if(!a.tracks[id].length)delete a.tracks[id]}
- if(!n)return toast('No key here for the selection');commit();applyPose();renderKeys();toast('Key deleted');
+ if(!n)return toast('No key here for the selection');commit();applyPose();renderKeys();updTime();toast('Key deleted');
 }
 function keyTimes(onlySel){const a=curA();if(!a)return[];const ids=onlySel&&msel.size?[...msel]:Object.keys(a.tracks).map(Number);const t=new Set();ids.forEach(id=>(a.tracks[id]||[]).forEach(k=>t.add(k.t)));return[...t].sort((x,y)=>x-y)}
-function renderKeys(){const a=curA(),el=$('#aKeys');if(!a){el.innerHTML='';return}el.innerHTML=keyTimes(true).map(t=>`<i style="left:${Math.min(100,t/a.len*100)}%"></i>`).join('')}
-function updTime(){const a=curA();$('#aT').value=animT;$('#aTime').textContent=animT.toFixed(2)+'s'+(a?' / '+a.len.toFixed(2)+'s':'')}
+function renderKeys(){const a=curA(),el=$('#aKeys');if(!a){el.innerHTML='';return}
+ const mine=new Set(msel.size?keyTimes(true):[]),all=keyTimes(false);
+ el.innerHTML=all.map(t=>`<i style="left:${Math.min(100,t/a.len*100)}%;${msel.size&&!mine.has(t)?'opacity:.3':''}"></i>`).join('');
+ const n=Object.values(a.tracks).reduce((x,K)=>x+K.length,0);$('#aTime').title=n+' keys in '+curAnim}
+function updTime(){const a=curA();$('#aT').value=animT;const n=a?Object.values(a.tracks).reduce((x,K)=>x+K.length,0):0;$('#aTime').textContent=animT.toFixed(2)+'s'+(a?' / '+a.len.toFixed(2)+'s · '+n+' key'+(n===1?'':'s'):'')}
 function renderAnimUI(){
  const names=Object.keys(anims);if(curAnim&&!anims[curAnim])curAnim=null;if(!curAnim&&names.length)curAnim=names[0];
  $('#aSel').innerHTML=names.map(n=>`<option ${n===curAnim?'selected':''}>${esc(n)}</option>`).join('')||'<option>(no animations)</option>';

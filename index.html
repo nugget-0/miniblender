@@ -1068,7 +1068,7 @@ function renderProps(){
   <div class="tools"><button class="b pri" data-cmd="group">Group (Ctrl+G)</button><button class="b" data-cmd="del">Delete all</button><button class="b" data-cmd="desel">Deselect</button></div>
   <label class="f"><span>Colour all</span><input type="color" id="mCol" value="${(selParts()[0]||{}).color||'#ffffff'}"></label>${swatchUI((selParts()[0]||{}).color)}
   <label class="f"><span>Opacity all</span><input type="range" id="mOpa" min="0" max="1" step="0.01" value="${(selParts()[0]||{}).opacity??1}"></label>
-  <label class="f"><span>Brightness all</span><input type="range" id="mGlow" min="0" max="2" step="0.01" value="${(selParts()[0]||{}).glow??0}"></label>
+  <label class="f"><span>Brightness all</span><span style="display:flex;gap:6px;align-items:center"><input type="range" id="mGlow" min="0" max="2" step="0.01" value="${(selParts()[0]||{}).glow??0}" style="flex:1"><input type="number" id="mGlowN" min="0" step="0.1" value="${(selParts()[0]||{}).glow??0}" style="width:72px" aria-label="Brightness number"></span></label>
   <h3 class="s">Copy all as another shape</h3>
  <label class="f"><span>Shape</span>${shapeSel()}</label>
  <div class="tools"><button class="b" data-cmd="dupas">Copy as this shape</button><button class="b" data-cmd="swapas">Change to this shape</button></div>
@@ -1082,7 +1082,7 @@ function renderProps(){
   <label class="f"><span>In group</span>${parentSel(o,[o.id])}</label>
   <label class="f"><span>Colour all</span><input type="color" id="mCol" value="${(selParts()[0]||{}).color||'#ffffff'}"></label>${swatchUI((selParts()[0]||{}).color)}
   <label class="f"><span>Opacity all</span><input type="range" id="mOpa" min="0" max="1" step="0.01" value="${(selParts()[0]||{}).opacity??1}"></label>
-  <label class="f"><span>Brightness all</span><input type="range" id="mGlow" min="0" max="2" step="0.01" value="${(selParts()[0]||{}).glow??0}"></label>
+  <label class="f"><span>Brightness all</span><span style="display:flex;gap:6px;align-items:center"><input type="range" id="mGlow" min="0" max="2" step="0.01" value="${(selParts()[0]||{}).glow??0}" style="flex:1"><input type="number" id="mGlowN" min="0" step="0.1" value="${(selParts()[0]||{}).glow??0}" style="width:72px" aria-label="Brightness number"></span></label>
   ${tri('Position','pos',o.pos,0.1)}${tri('Rotation°','rot',o.rot,5)}${tri('Scale','scl',o.scl,0.1)}
   <p class="mut">${kidsOf(o.id).length} item${kidsOf(o.id).length===1?'':'s'} inside (${parts} part${parts===1?'':'s'}). Moving the group moves all of it. In the viewport, click again on a part to pick just that part.</p>
   <h3 class="s">Pivot</h3>
@@ -1104,7 +1104,7 @@ function renderProps(){
  <label class="f"><span>Roughness</span><input type="range" id="pRough" min="0" max="1" step="0.01" value="${o.rough}"></label>
  <label class="f"><span>Metalness</span><input type="range" id="pMetal" min="0" max="1" step="0.01" value="${o.metal}"></label>
  <label class="f"><span>Opacity</span><input type="range" id="pOpa" min="0" max="1" step="0.01" value="${o.opacity??1}"></label>
- <label class="f"><span>Brightness</span><input type="range" id="pGlow" min="0" max="2" step="0.01" value="${o.glow??0}"></label>
+ <label class="f"><span>Brightness</span><span style="display:flex;gap:6px;align-items:center"><input type="range" id="pGlow" min="0" max="2" step="0.01" value="${o.glow??0}" style="flex:1"><input type="number" id="pGlowN" min="0" step="0.1" value="${o.glow??0}" style="width:72px" aria-label="Brightness number"></span></label>
  <label class="chk"><input type="checkbox" id="pSmooth" ${o.smooth?'checked':''}> Smooth shading</label>
  <label class="chk"><input type="checkbox" id="pWire" ${o.wire?'checked':''}> Wireframe</label>
  <label class="chk"><input type="checkbox" id="pAir" ${o.air?'checked':''}> Air: carves its shape out of parts it touches (not exported)</label>
@@ -1182,13 +1182,13 @@ RP.addEventListener('input',e=>{
  if(!o)return;
  if(t.id==='mCol'){selParts().forEach(p=>{p.color=t.value;updMat(p)});return}
  if(t.id==='mOpa'){selParts().forEach(p=>{p.opacity=+t.value;updMat(p)});return}
- if(t.id==='mGlow'){selParts().forEach(p=>{p.glow=+t.value;updMat(p)});return}
+ if(t.id==='mGlow'||t.id==='mGlowN'){const v=Math.max(0,parseFloat(t.value)||0);selParts().forEach(p=>{p.glow=v;updMat(p)});if(t.id==='mGlow')$('#mGlowN').value=v;else $('#mGlow').value=Math.min(2,v);return}
  if(t.dataset.t){const v=parseFloat(t.value);if(!isFinite(v))return;o[t.dataset.t.slice(0,3)][+t.dataset.t[3]]=v;applyT(o,N(o.id));return}
  if(t.id==='pCol'){o.color=t.value;updMat(o)}
  else if(t.id==='pRough'){o.rough=+t.value;updMat(o)}
  else if(t.id==='pMetal'){o.metal=+t.value;updMat(o)}
  else if(t.id==='pOpa'){o.opacity=+t.value;updMat(o)}
- else if(t.id==='pGlow'){o.glow=+t.value;updMat(o)}
+ else if(t.id==='pGlow'||t.id==='pGlowN'){const v=Math.max(0,parseFloat(t.value)||0);o.glow=v;updMat(o);if(t.id==='pGlow')$('#pGlowN').value=v;else $('#pGlow').value=Math.min(2,v)}
 });
 RP.addEventListener('change',e=>{
  const t=e.target,o=cur();if(!o||['multi','noiseAmt','shAmt','shAx','softR','pullOn','pullR','roundR','asType'].includes(t.id))return;
@@ -1504,7 +1504,7 @@ function renderFrame(){
   if(gl>0){
    // glow pass colour = part colour scaled by Brightness, so a small value gives a small halo
    const gm=m.userData.gmat||(m.userData.gmat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
-   gm.color.set(o.color).multiplyScalar(Math.min(1,gl*0.5));
+   gm.color.set(o.color).multiplyScalar(gl<=2?gl*.5:1+Math.log2(gl/2)*.35);
    const op=o.opacity??1;gm.transparent=op<1;gm.opacity=op;gm.depthWrite=op>=1;
    mats.set(m,m.material);m.material=gm;
   }

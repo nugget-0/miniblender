@@ -64,8 +64,14 @@ select{font:inherit;color:inherit;background:var(--in);border:1px solid var(--li
 .tools{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
 footer{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padding:5px 12px;font-size:12px;color:var(--mut);background:var(--panel);border-top:1px solid var(--line)}
 #msg{color:var(--acc);font-weight:600}
-#modal,#pmodal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:9}
-#modal[hidden],#pmodal[hidden]{display:none}
+#modal,#pmodal,#lmodal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:9}
+#modal[hidden],#pmodal[hidden],#lmodal[hidden]{display:none}
+#lmodal .tools input{flex:1;min-width:120px;width:auto;text-transform:uppercase;letter-spacing:.08em}
+#ldevs{list-style:none;padding:0;margin:8px 0}
+#ldevs li{padding:8px 10px;border:1px solid var(--line);border-radius:9px;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
+#ldevs li b{color:var(--acc)}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
 #pname{font-weight:600;font-size:13px;color:var(--mut);cursor:pointer;margin-left:4px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pname:hover{color:var(--acc)}
 #pmodal .tools input{flex:1;min-width:140px;width:auto}
@@ -125,7 +131,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
   <button class="b" data-cmd="vpersp">3D</button><button class="b" data-cmd="vtop">Top</button><button class="b" data-cmd="vfront">Front</button><button class="b" data-cmd="vright">Side</button><button class="b" data-cmd="focus">Focus<kbd>F</kbd></button><button class="b on" data-cmd="grid">Grid</button><button class="b on" data-cmd="axes">Axes</button><button class="b on" data-cmd="airshow">Air</button><button class="b" data-cmd="wireall">Wire</button><button class="b" data-cmd="phone">Phone mode</button><button class="b" data-cmd="glowfx">Glow</button>
  </div>
  <div class="grp"><small>File</small>
-  <button class="b" data-cmd="projects">Projects</button><button class="b pri" data-cmd="expjson">Export JSON</button><button class="b" data-cmd="export">Export…</button><button class="b" data-cmd="import">Import OBJ</button><button class="b" data-cmd="save">Save project</button><button class="b" data-cmd="open">Open project</button><button class="b" data-cmd="new">New project</button>
+  <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Send to device</button><button class="b pri" data-cmd="expjson">Export JSON</button><button class="b" data-cmd="export">Export…</button><button class="b" data-cmd="import">Import OBJ</button><button class="b" data-cmd="save">Save project</button><button class="b" data-cmd="open">Open project</button><button class="b" data-cmd="new">New project</button>
  </div>
 </header>
 
@@ -150,7 +156,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
  <button class="b" data-cmd="move">Move</button><button class="b" data-cmd="rotate">Rotate</button><button class="b" data-cmd="scale">Scale</button><button class="b" data-cmd="pivot">Pivot</button><button class="b" data-cmd="round">Round</button><button class="b" data-cmd="edit">Verts</button><span class="sep"></span>
  <button class="b" data-ph="multi">Multi</button><button class="b" data-cmd="box">Box</button><button class="b" data-cmd="group">Group</button><button class="b on" data-cmd="airshow">Air</button><span class="sep"></span>
  <button class="b" data-cmd="undo">Undo</button><button class="b" data-cmd="redo">Redo</button><button class="b" data-cmd="dup">Copy</button><button class="b" data-cmd="del">Delete</button><button class="b" data-cmd="focus">Focus</button><span class="sep"></span>
- <button class="b" data-cmd="projects">Projects</button><button class="b pri" data-cmd="expjson">Export</button><button class="b" data-cmd="phone">PC mode</button>
+ <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Link</button><button class="b pri" data-cmd="expjson">Export</button><button class="b" data-cmd="phone">PC mode</button>
 </nav>
 </div>
 
@@ -178,6 +184,17 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
   <div class="tools"><input id="pnew" placeholder="New project name" aria-label="New project name"><button class="b pri" data-cmd="pcreate">New project</button></div>
   <ul id="plist"></ul>
   <div class="tools"><button class="b" data-cmd="pclose">Close</button></div>
+ </div>
+</div>
+<div id="lmodal" hidden>
+ <div class="card">
+  <h3>Send to another device</h3>
+  <p class="mut">Open Nugget Modeler on both devices, type the same link code on both, then press Connect. Projects are sent in small pieces through HiveMQ and locked with your code, so pick one nobody would guess.</p>
+  <div class="tools"><input id="lcode" placeholder="Link code" maxlength="24" autocomplete="off" aria-label="Link code"><button class="b" data-cmd="lgen">New code</button><button class="b pri" data-cmd="lconn">Connect</button></div>
+  <p class="mut" id="lstat">Not connected</p>
+  <ul id="ldevs"></ul>
+  <div id="lprog" hidden><div class="bar"><i></i></div><span class="mut"></span></div>
+  <div class="tools"><button class="b pri" data-cmd="lsend">Send this project</button><button class="b" data-cmd="ldisc">Disconnect</button><button class="b" data-cmd="lclose">Close</button></div>
  </div>
 </div>
 <input type="file" id="fOpen" accept=".json,application/json" hidden>
@@ -1059,7 +1076,8 @@ const CMD={
  dlpiv:()=>saveFile(fname()+'.model.json',buildModelJSON()),
  cppiv:()=>copy(buildModelJSON(),'Model JSON copied'),
  import:()=>$('#fImp').click(),open:()=>$('#fOpen').click(),
- projects:openProjects,pclose:()=>{$('#pmodal').hidden=true},
+ projects:openProjects,link:()=>{$('#lmodal').hidden=false;lkRender()},lclose:()=>{$('#lmodal').hidden=true},lgen:lkGen,lconn:lkConnect,ldisc:()=>lkDisconnect(true),lsend:lkSend,
+pclose:()=>{$('#pmodal').hidden=true},
  pcreate:()=>{const i=$('#pnew');newProject(i.value.trim()||'Untitled');i.value=''},
  save:()=>saveFile(safe(curName||'nugget-model')+'.project.json',JSON.stringify({app:'nugget-modeler',v:1,objs,nid})),
  new:()=>{openProjects();setTimeout(()=>$('#pnew').focus(),50)}
@@ -1509,6 +1527,98 @@ async function initProjects(){
  if(p){curProj=p.id;curName=p.name;setCur();if(p.data!==last)flushSave()} // this browser's autosave is the newest copy
  else{p=list.sort((a,b)=>b.updated-a.updated)[0];curProj=p.id;curName=p.name;setCur();loadData(p.data)}
 }
+
+/* ---------- Device link: send a project to your other device through HiveMQ (encrypted with the link code) ---------- */
+const LK={client:null,key:null,base:null,dev:Math.random().toString(36).slice(2,10),peers:new Map(),rx:{},hiT:0,sending:false,lastRx:null};
+const lkName=()=>(phone?'Phone':'PC')+' '+LK.dev.slice(0,3).toUpperCase();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function b64(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)}
+function unb64(str){const s=atob(str),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+async function gz(u8,pack){const st=new Blob([u8]).stream().pipeThrough(pack?new CompressionStream('gzip'):new DecompressionStream('gzip'));return new Uint8Array(await new Response(st).arrayBuffer())}
+async function lkKey(code){const e=new TextEncoder(),base=await crypto.subtle.importKey('raw',e.encode(code),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt:e.encode('nugget-modeler-link'),iterations:100000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function lkTopic(code){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('nm-topic:'+code)));return 'nuggetmodeler/v1/'+[...h.slice(0,10)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+function lkStat(t){$('#lstat').textContent=t}
+function lkProg(on,frac,text){const p=$('#lprog');p.hidden=!on;if(!on)return;p.querySelector('i').style.width=Math.round(frac*100)+'%';p.querySelector('span').textContent=text}
+function lkOnline(){const now=Date.now();return [...LK.peers.entries()].filter(([,p])=>now-p.seen<65000)}
+function lkRender(){
+ try{if(!$('#lcode').value)$('#lcode').value=localStorage.getItem('nugget-modeler-linkcode')||''}catch(e){}
+ const on=lkOnline();
+ $('#ldevs').innerHTML=LK.client?(on.map(([,p])=>`<li><span>${esc(p.name)}</span><b>online</b></li>`).join('')||'<li class="mut">Waiting for your other device… open this page there and connect with the same code.</li>'):'';
+ if(LK.lastRx)$('#ldevs').innerHTML+=`<li><span>Received <b>${esc(LK.lastRx.name)}</b></span><button class="b pri" data-cmd="lopen">Open it</button></li>`;
+}
+CMD.lopen=()=>{if(LK.lastRx){$('#lmodal').hidden=true;switchProject(LK.lastRx.id)}};
+function lkGen(){const a='ABCDEFGHJKMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(8));$('#lcode').value=[...r].map(x=>a[x%a.length]).join('');toast('Type this same code on your other device')}
+function loadMqtt(){return window.mqtt?Promise.resolve():new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';sc.onload=res;sc.onerror=()=>rej(new Error('load'));document.head.appendChild(sc)})}
+function lkPub(sub,obj){return new Promise((res,rej)=>{if(!LK.client||!LK.client.connected)return rej(new Error('offline'));LK.client.publish(LK.base+'/'+sub,JSON.stringify({...obj,dev:LK.dev}),{qos:1},e=>e?rej(e):res())})}
+async function lkConnect(){
+ const code=$('#lcode').value.trim().toUpperCase();if(code.length<4)return toast('Use a code with at least 4 letters');
+ if(!crypto.subtle)return toast('This page needs https for Device link');
+ try{localStorage.setItem('nugget-modeler-linkcode',code)}catch(e){}
+ lkDisconnect(false);lkStat('Connecting…');
+ try{await loadMqtt()}catch(e){return lkStat("Couldn't load the MQTT library (offline?)")}
+ LK.key=await lkKey(code);LK.base=await lkTopic(code);LK.peers.clear();LK.rx={};
+ const c=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'nm_'+LK.dev+'_'+Math.random().toString(36).slice(2,6),clean:true,connectTimeout:10000,reconnectPeriod:4000,keepalive:30});
+ LK.client=c;
+ c.on('connect',()=>{c.subscribe(LK.base+'/#',{qos:1});lkStat('Connected as '+lkName()+' with code '+code);lkPub('ctl',{t:'hi',name:lkName()}).catch(()=>{});lkRender()});
+ c.on('reconnect',()=>lkStat('Reconnecting…'));
+ c.on('error',()=>lkStat("Can't reach HiveMQ right now. (Inside Claude's preview this is blocked. Use miniblender.vercel.app.)"));
+ c.on('message',(topic,buf)=>{let m;try{m=JSON.parse(buf.toString())}catch(e){return}if(m.dev===LK.dev)return;lkMsg(topic.slice(LK.base.length+1),m)});
+ clearInterval(LK.hiT);LK.hiT=setInterval(()=>{if(LK.client&&LK.client.connected)lkPub('ctl',{t:'hi',name:lkName(),again:1}).catch(()=>{});lkRender()},20000);
+}
+function lkDisconnect(say){
+ clearInterval(LK.hiT);
+ if(LK.client){try{if(LK.client.connected)LK.client.publish(LK.base+'/ctl',JSON.stringify({t:'bye',dev:LK.dev}))}catch(e){}LK.client.end(true);LK.client=null}
+ LK.peers.clear();lkProg(false);if(say){lkStat('Not connected');lkRender()}
+}
+async function lkMsg(sub,m){
+ const known=LK.peers.has(m.dev);
+ if(sub==='ctl'){
+  if(m.t==='bye'){LK.peers.delete(m.dev);lkRender();return}
+  LK.peers.set(m.dev,{name:m.name||'Device',seen:Date.now()});
+  if(m.t==='hi'&&!m.again)lkPub('ctl',{t:'here',name:lkName()}).catch(()=>{});
+  if(!known)toast((m.name||'A device')+' connected');
+  lkRender();return;
+ }
+ if(sub!=='x')return;
+ const p=LK.peers.get(m.dev);if(p)p.seen=Date.now();
+ const who=p?p.name:'your other device';
+ if(m.t==='start'){LK.rx[m.xid]={n:m.n,parts:new Array(m.n),got:0};lkProg(true,0,'Receiving from '+who+'…');$('#lmodal').hidden=false;return}
+ const R=LK.rx[m.xid];if(!R)return;
+ if(m.t==='c'&&R.parts[m.i]==null){R.parts[m.i]=m.d;R.got++;lkProg(true,R.got/R.n,`Receiving from ${who}: ${R.got}/${R.n}`)}
+ if(m.t==='end'&&R.got<R.n){delete LK.rx[m.xid];lkProg(true,R.got/R.n,'Some pieces got lost, ask the other device to send again');return}
+ if(R.got===R.n&&!R.done){R.done=true;delete LK.rx[m.xid];
+  try{
+   const all=unb64(R.parts.join('')),iv=all.slice(1,13),ct=all.slice(13);
+   let pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv},LK.key,ct));if(all[0]===1)pt=await gz(pt,false);
+   const got=JSON.parse(new TextDecoder().decode(pt)),d=JSON.parse(got.data);if(!Array.isArray(d.objs))throw 0;
+   const name=(got.name||'Project')+' (received)';
+   if(IDB.db){const rec={id:newPid(),name,updated:Date.now(),data:got.data,count:d.objs.filter(k=>k.kind!=='group').length};await IDB.put(rec);LK.lastRx={id:rec.id,name}}
+   else{await openAsProject(name,got.data)}
+   lkProg(true,1,'Received '+name+'. It is in your Projects.');toast('Received '+name);lkRender();
+  }catch(e){lkProg(true,1,"Couldn't open it. Are both devices using the exact same code?")}
+ }
+}
+async function lkSend(){
+ if(!LK.client||!LK.client.connected)return toast('Connect first');
+ if(!lkOnline().length)return toast('Your other device is not connected yet');
+ if(LK.sending)return;LK.sending=true;
+ try{
+  await flushSave();
+  let raw=new TextEncoder().encode(JSON.stringify({name:curName||'Project',data:last})),flag=0;
+  if(window.CompressionStream){raw=await gz(raw,true);flag=1}
+  const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},LK.key,raw));
+  const all=new Uint8Array(13+ct.length);all[0]=flag;all.set(iv,1);all.set(ct,13);
+  const str=b64(all),CH=12000,n=Math.ceil(str.length/CH),xid=Math.random().toString(36).slice(2,10);
+  await lkPub('x',{t:'start',xid,n});
+  for(let i=0;i<n;i++){await lkPub('x',{t:'c',xid,i,d:str.slice(i*CH,(i+1)*CH)});lkProg(true,(i+1)/n,`Sending ${curName||'project'}: ${i+1}/${n} pieces`);await sleep(80)}
+  await lkPub('x',{t:'end',xid});lkProg(true,1,'Sent '+(curName||'project')+' ('+Math.round(str.length/1024)+' KB)');toast('Project sent');
+ }catch(e){lkProg(true,0,'Sending stopped, the connection dropped. Try again.')}
+ LK.sending=false;
+}
+$('#lmodal').addEventListener('click',e=>{if(e.target.id==='lmodal')$('#lmodal').hidden=true});
+$('#lcode').addEventListener('keydown',e=>{if(e.key==='Enter')lkConnect()});
+addEventListener('pagehide',()=>lkDisconnect(false));
 
 /* ---------- boot ---------- */
 function seed(){

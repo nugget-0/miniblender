@@ -71,6 +71,7 @@ footer{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padd
 .sw{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 8px}
 .sw button{width:26px;height:26px;border-radius:7px;border:1px solid var(--line);cursor:pointer;padding:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
 .sw button.cur{outline:2px solid var(--acc);outline-offset:1px}
+.atl{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:2px 8px;margin:4px 0 8px}
 .swl{font-size:12px;color:var(--mut);margin-top:6px}
 body.phone .sw button{width:34px;height:34px}
 #ldevs{list-style:none;padding:0;margin:8px 0}
@@ -557,7 +558,7 @@ function dup(){
  for(const tid of tops){
   const o=byId(tid),idMap=new Map(),src=[o,...(isG(o)?descOf(o.id):[])];
   const copies=src.map(s=>{const c=JSON.parse(JSON.stringify(s));idMap.set(s.id,c.id=nid++);c.lock=false;return c});
-  copies.forEach((c,i)=>{if(i)c.parent=idMap.get(c.parent);if(c.airTarget!=null&&idMap.has(c.airTarget))c.airTarget=idMap.get(c.airTarget)});
+  copies.forEach((c,i)=>{if(i)c.parent=idMap.get(c.parent);if(c.airTarget!=null&&idMap.has(c.airTarget))c.airTarget=idMap.get(c.airTarget);if(Array.isArray(c.airTargets))c.airTargets=c.airTargets.map(id=>idMap.get(id)??id)});
   copies[0].name=uniqueName(o.name); // parts inside keep their names so games can find them
   objs.push(...copies);newTops.push(copies[0].id);
  }
@@ -1076,7 +1077,7 @@ function renderProps(){
  <label class="chk"><input type="checkbox" id="pSmooth" ${o.smooth?'checked':''}> Smooth shading</label>
  <label class="chk"><input type="checkbox" id="pWire" ${o.wire?'checked':''}> Wireframe</label>
  <label class="chk"><input type="checkbox" id="pAir" ${o.air?'checked':''}> Air: carves its shape out of parts it touches (not exported)</label>
- ${o.air?`<label class="f"><span>Only cuts</span><select id="pAirT"><option value="">Every part it touches</option>${objs.filter(x=>x!==o&&!x.air).map(x=>`<option value="${x.id}" ${o.airTarget===x.id?'selected':''}>${isG(x)?'Group: ':''}${esc(x.name)}</option>`).join('')}${o.airTarget!=null&&!byId(o.airTarget)?'<option value="" selected>(target was deleted)</option>':''}</select></label>`:''}
+ ${o.air?airTargetUI(o):''}
  <h3 class="s">Shape · ${o.custom?'Mesh':esc(PRIM[o.type].n)}</h3>${shape}
  <h3 class="s">Pivot</h3>
  <p class="mut">Rotation and scale happen around the pivot (yellow dot). Put it where the joint is, like a shoulder or a hinge.</p>
@@ -1122,7 +1123,7 @@ function dupAs(replace){
   const n=newObj(asType,replace?undefined:undefined);
   const g1=PRIM[asType].g(n.params);g1.computeBoundingBox();const s1=g1.boundingBox.getSize(new THREE.Vector3()),c1=g1.boundingBox.getCenter(new THREE.Vector3());g1.dispose();
   // same look and place
-  Object.assign(n,{color:o.color,rough:o.rough,metal:o.metal,opacity:o.opacity,glow:o.glow,air:o.air,airTarget:o.airTarget,vis:o.vis,parent:o.parent??null,rot:o.rot.slice()});
+  Object.assign(n,{color:o.color,rough:o.rough,metal:o.metal,opacity:o.opacity,glow:o.glow,air:o.air,airTarget:o.airTarget,airTargets:o.airTargets?o.airTargets.slice():undefined,vis:o.vis,parent:o.parent??null,rot:o.rot.slice()});
   if(replace)n.name=o.name;
   // stretch the new shape so its box matches the old part's box (flat shapes keep their own thickness)
   n.scl=[0,1,2].map(k=>{const a=s0.getComponent(k),b=s1.getComponent(k);return r4(a<1e-6||b<1e-6?o.scl[k]:o.scl[k]*a/b)});
@@ -1130,7 +1131,7 @@ function dupAs(replace){
   const d=new THREE.Vector3(c0.x*o.scl[0]-c1.x*n.scl[0],c0.y*o.scl[1]-c1.y*n.scl[1],c0.z*o.scl[2]-c1.z*n.scl[2]).applyEuler(R);
   n.pos=[o.pos[0]+d.x,o.pos[1]+d.y,o.pos[2]+d.z].map(r4);
   const i=objs.indexOf(o);
-  if(replace){objs.splice(i,1,n);objs.filter(x=>x.airTarget===o.id).forEach(x=>x.airTarget=n.id)}else objs.splice(i+1,0,n);
+  if(replace){objs.splice(i,1,n);objs.forEach(x=>{if(x.airTarget===o.id)x.airTarget=n.id;if(Array.isArray(x.airTargets))x.airTargets=x.airTargets.map(id=>id===o.id?n.id:id)})}else objs.splice(i+1,0,n);
   made.push(n.id);
  }
  rebuildAll();msel=new Set(made);sel=made[made.length-1];select(sel);commit();
@@ -1160,11 +1161,11 @@ RP.addEventListener('input',e=>{
 });
 RP.addEventListener('change',e=>{
  const t=e.target,o=cur();if(!o||['multi','noiseAmt','shAmt','shAx','softR','pullOn','pullR','roundR','asType'].includes(t.id))return;
+ if(t.dataset.at){const id=+t.dataset.at,T=airT(o).filter(x=>x!==id);if(t.checked)T.push(id);o.airTargets=T;delete o.airTarget;commit();toast(T.length?`Cuts ${T.length} target${T.length>1?'s':''}`:'Cuts every part it touches');return}
  if(t.id==='pParent'){reparent(t.dataset.ids.split(',').map(Number),t.value===''?null:+t.value);return}
  if(t.id==='pName'){rename(o,t.value);return}
  if(t.id==='pSmooth'){o.smooth=t.checked;updMat(o)}
  else if(t.id==='pWire'){o.wire=t.checked;updMat(o)}
- else if(t.id==='pAirT'){o.airTarget=t.value===''?null:+t.value;toast(o.airTarget==null?'Cuts every part it touches':'Only cuts '+byId(o.airTarget).name)}
  else if(t.id==='pAir'){o.air=t.checked;const m=meshes.get(o.id),tmp=makeMesh(o);m.material.dispose();m.material=tmp.material;tmp.geometry.dispose();uncarve(m);renderProps()}
  else if(t.dataset.k){
   const k=t.dataset.k;let v=parseFloat(t.value);if(!isFinite(v))return renderProps();
@@ -1502,6 +1503,9 @@ const CSG=(()=>{
   a.invert();a.clipTo(b);b.clipTo(a);b.invert();b.clipTo(a);b.invert();a.build(b.all());a.invert();return a.all()}
  return{fromGeo,toGeo,subtract};
 })();
+const airT=o=>Array.isArray(o.airTargets)?o.airTargets:(o.airTarget!=null?[o.airTarget]:[]);
+function airTargetUI(o){const T=airT(o);
+ return `<div class="swl">Only cuts (tick none = every part it touches)</div><div class="atl">${objs.filter(x=>x!==o&&!x.air).map(x=>`<label class="chk"><input type="checkbox" data-at="${x.id}" ${T.includes(x.id)?'checked':''}> ${isG(x)?'Group: ':''}${esc(x.name)}</label>`).join('')||'<span class="mut">No other parts yet</span>'}</div>${T.some(id=>!byId(id))?'<p class="mut">Some targets were deleted.</p>':''}`}
 function airLook(mt){mt.color.set('#6ec6ff');mt.emissive.set('#6ec6ff');mt.emissiveIntensity=.6;mt.wireframe=true;mt.transparent=true;mt.opacity=.85;mt.depthWrite=false;mt.needsUpdate=true}
 let airHidden=false;try{airHidden=localStorage.getItem('nugget-modeler-airhidden')==='1'}catch(e){}
 function airVis(){for(const [id,m] of meshes){const o=byId(id);if(o&&o.air)m.visible=o.vis&&!airHidden}}
@@ -1519,7 +1523,7 @@ function applyCarves(){
   m.updateWorldMatrix(true,false);
   const base=m.userData.base||m.geometry;if(!base.boundingBox)base.computeBoundingBox();
   const wb=base.boundingBox.clone().applyMatrix4(m.matrixWorld);
-  const hits=airs.filter(x=>x.b.intersectsBox(wb)&&(x.o.airTarget==null||x.o.airTarget===o.id||ancestors(o).some(a=>a.id===x.o.airTarget)));
+  const hits=airs.filter(x=>{if(!x.b.intersectsBox(wb))return false;const T=airT(x.o);return !T.length||T.includes(o.id)||ancestors(o).some(a=>T.includes(a.id))});
   if(!hits.length){uncarve(m);continue}
   const sig=base.uuid+'|'+mSig(m)+'|'+hits.map(h=>h.o.id+':'+h.m.geometry.uuid+':'+mSig(h.m)).join(';');
   if(m.userData.carveSig===sig)continue;

@@ -67,6 +67,12 @@ footer{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padd
 #modal,#pmodal,#lmodal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:9}
 #modal[hidden],#pmodal[hidden],#lmodal[hidden]{display:none}
 #lmodal .tools input{flex:1;min-width:120px;width:auto;text-transform:uppercase;letter-spacing:.08em}
+/* colour swatches */
+.sw{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 8px}
+.sw button{width:26px;height:26px;border-radius:7px;border:1px solid var(--line);cursor:pointer;padding:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.sw button.cur{outline:2px solid var(--acc);outline-offset:1px}
+.swl{font-size:12px;color:var(--mut);margin-top:6px}
+body.phone .sw button{width:34px;height:34px}
 #ldevs{list-style:none;padding:0;margin:8px 0}
 #ldevs li{padding:8px 10px;border:1px solid var(--line);border-radius:9px;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
 #ldevs li b{color:var(--acc)}
@@ -729,6 +735,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
  ndc.set(px/r.width*2-1,-(py/r.height)*2+1);ray.setFromCamera(ndc,camera);
  const add=e.shiftKey||e.ctrlKey||e.metaKey||tapAdd;
  const hits=ray.intersectObjects([...meshes.values()].filter(m=>m.visible&&effVis(byId(m.userData.id))),false);
+ if(eyeMode){eyeMode=false;hint();if(!hits.length){renderProps();return toast('Missed. Tap Copy from part again.')}const src=byId(hits[0].object.userData.id);applyColour(src.color);toast('Copied colour from '+src.name);return}
  if(!hits.length){if(!add)select(null);return}
  // first click picks the outermost group, clicking again goes one level deeper down to the part
  const hit=byId(hits[0].object.userData.id),chain=[hit,...ancestors(hit)];
@@ -942,7 +949,7 @@ function renderProps(){
  if(msel.size>1){
   P.innerHTML=`<h3>${msel.size} selected</h3><p class="mut">Group them to move them together, or to keep them labelled as one thing.</p>
   <div class="tools"><button class="b pri" data-cmd="group">Group (Ctrl+G)</button><button class="b" data-cmd="del">Delete all</button><button class="b" data-cmd="desel">Deselect</button></div>
-  <label class="f"><span>Colour all</span><input type="color" id="mCol" value="${(selParts()[0]||{}).color||'#ffffff'}"></label>
+  <label class="f"><span>Colour all</span><input type="color" id="mCol" value="${(selParts()[0]||{}).color||'#ffffff'}"></label>${swatchUI((selParts()[0]||{}).color)}
   <label class="f"><span>Opacity all</span><input type="range" id="mOpa" min="0" max="1" step="0.01" value="${(selParts()[0]||{}).opacity??1}"></label>
   <label class="f"><span>Brightness all</span><input type="range" id="mGlow" min="0" max="2" step="0.01" value="${(selParts()[0]||{}).glow??0}"></label>
   <label class="f"><span>Move into</span>${parentSel(o,[...msel])}</label>
@@ -953,7 +960,7 @@ function renderProps(){
   P.innerHTML=`<h3>Group</h3>
   <label class="f"><span>Name</span><input id="pName" value="${esc(o.name)}"></label>
   <label class="f"><span>In group</span>${parentSel(o,[o.id])}</label>
-  <label class="f"><span>Colour all</span><input type="color" id="mCol" value="${(selParts()[0]||{}).color||'#ffffff'}"></label>
+  <label class="f"><span>Colour all</span><input type="color" id="mCol" value="${(selParts()[0]||{}).color||'#ffffff'}"></label>${swatchUI((selParts()[0]||{}).color)}
   <label class="f"><span>Opacity all</span><input type="range" id="mOpa" min="0" max="1" step="0.01" value="${(selParts()[0]||{}).opacity??1}"></label>
   <label class="f"><span>Brightness all</span><input type="range" id="mGlow" min="0" max="2" step="0.01" value="${(selParts()[0]||{}).glow??0}"></label>
   ${tri('Position','pos',o.pos,0.1)}${tri('Rotation°','rot',o.rot,5)}${tri('Scale','scl',o.scl,0.1)}
@@ -973,7 +980,7 @@ function renderProps(){
  <label class="f"><span>In group</span>${parentSel(o,[o.id])}</label>
  ${tri('Position','pos',o.pos,0.1)}${tri('Rotation°','rot',o.rot,5)}${tri('Scale','scl',o.scl,0.1)}
  <h3 class="s">Material</h3>
- <label class="f"><span>Colour</span><input type="color" id="pCol" value="${o.color}"></label>
+ <label class="f"><span>Colour</span><input type="color" id="pCol" value="${o.color}"></label>${swatchUI(o.color)}
  <label class="f"><span>Roughness</span><input type="range" id="pRough" min="0" max="1" step="0.01" value="${o.rough}"></label>
  <label class="f"><span>Metalness</span><input type="range" id="pMetal" min="0" max="1" step="0.01" value="${o.metal}"></label>
  <label class="f"><span>Opacity</span><input type="range" id="pOpa" min="0" max="1" step="0.01" value="${o.opacity??1}"></label>
@@ -997,6 +1004,21 @@ function renderProps(){
  <div class="tools"><button class="b" data-cmd="noise">Add noise</button><button class="b" data-cmd="flip">Flip normals</button><button class="b" data-cmd="dup">Duplicate</button><button class="b" data-cmd="del">Delete</button></div>`;
 }
 function fillT(o){for(const i of document.querySelectorAll('[data-t]')){if(i===document.activeElement)continue;const k=i.dataset.t;i.value=r4(o[k.slice(0,3)][+k[3]])}}
+/* ---------- colour presets: colours already in the project, a saved palette, and copy-from-part ---------- */
+let eyeMode=false,palette=[];try{palette=JSON.parse(localStorage.getItem('nugget-modeler-palette')||'[]')}catch(e){}
+const savePal=()=>{try{localStorage.setItem('nugget-modeler-palette',JSON.stringify(palette))}catch(e){}};
+function swatchUI(curCol){
+ const used=[...new Set(objs.filter(o=>!isG(o)&&!o.air).map(o=>o.color.toLowerCase()))].slice(0,30);
+ const sw=(c,saved)=>`<button data-col="${esc(c)}" ${saved?'data-saved="1"':''} class="${(curCol||'').toLowerCase()===c?'cur':''}" style="background:${esc(c)}" title="${esc(c)}${saved?' (long-press or right-click to remove)':''}" aria-label="Colour ${esc(c)}"></button>`;
+ return `<div class="swl">In this project</div><div class="sw">${used.map(c=>sw(c)).join('')}</div>
+ <div class="swl">Saved colours</div><div class="sw">${palette.map(c=>sw(c,1)).join('')||'<span class="mut">None yet</span>'}</div>
+ <div class="tools"><button class="b" data-cmd="palsave">+ Save colour</button><button class="b ${eyeMode?'on':''}" data-cmd="eyedrop">${eyeMode?'Tap a part…':'Copy from part'}</button></div>`;
+}
+function applyColour(c){const ps=selParts();if(!ps.length)return toast('Select a part first');ps.forEach(p=>{p.color=c;updMat(p)});commit();renderProps();renderList()}
+function palSave(){const p=selParts()[0];if(!p)return;const c=p.color.toLowerCase();if(palette.includes(c))return toast('Already saved');palette.push(c);if(palette.length>40)palette.shift();savePal();renderProps();toast('Colour saved')}
+function eyeDrop(){if(!selParts().length)return toast('Select the part(s) to recolour first');eyeMode=!eyeMode;renderProps();hint();if(eyeMode)toast('Now tap the part whose colour you want')}
+$('#right').addEventListener('click',e=>{const b=e.target.closest('[data-col]');if(b)applyColour(b.dataset.col)});
+$('#right').addEventListener('contextmenu',e=>{const b=e.target.closest('[data-saved]');if(!b)return;e.preventDefault();palette=palette.filter(c=>c!==b.dataset.col);savePal();renderProps();toast('Removed from saved colours')});
 const RP=$('#right');
 RP.addEventListener('input',e=>{
  const t=e.target,o=cur();
@@ -1042,6 +1064,7 @@ function btns(){
 }
 function hint(){
  const o=cur();
+ if(eyeMode){$('#hint').textContent='Copy colour: tap the part whose colour you want';return}
  if(roundMode&&!edit){$('#hint').textContent=o&&!isG(o)?`${o.name} · Round: tap a yellow dot to round that corner`:'Round: select a part to see its corners';return}
  if(pivMode&&o){$('#hint').textContent=`${o.name} · Pivot mode: drag to place the pivot`;return}
  $('#hint').textContent=edit?`Vertex edit · ${ed.o.name} · ${({translate:'Move',rotate:'Rotate',scale:'Scale'})[mode]}`:(o?`${o.name} · ${({translate:'Move',rotate:'Rotate',scale:'Scale'})[mode]}${o.lock?' · locked':mode==='scale'?' · drag a dot to stretch that side (Shift = both sides)':''}`:'Object mode · click a shape to select');
@@ -1065,6 +1088,7 @@ const CMD={
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
  airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},
+ palsave:palSave,eyedrop:eyeDrop,
  round:toggleRound,roundall:roundAll,
  group:groupSel,ungroup,selkids:selKids,desel:()=>select(null),
  vall:selAllVerts,vnone:()=>{if(ed){ed.s.clear();vertGizmo()}},vcollapse:collapse,

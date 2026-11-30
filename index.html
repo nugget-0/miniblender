@@ -204,6 +204,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
   <label class="chk"><input type="radio" name="scope" value="all" checked> All visible objects</label>
   <label class="chk"><input type="radio" name="scope" value="sel"> Selected object only</label>
   <label class="chk"><input type="checkbox" id="wmtl" checked> Include .mtl file (object colours)</label>
+  <div id="animExp"></div>
   <label class="chk"><input type="checkbox" id="pivZero"> Put each object's pivot at 0,0,0 (best when exporting parts one at a time for animation)</label>
   <p class="mut" id="estats"></p>
   <div class="tools">
@@ -1249,6 +1250,8 @@ const CMD={
  cpobj:()=>copy(buildOBJ()),
  expjson:()=>{if(edit)exitEdit();if(!objs.some(o=>o.vis))return toast('Add something to export first');document.querySelector('input[name=scope][value=all]').checked=true;saveFile(fname()+'.model.json',buildModelJSON())},
  dlpiv:()=>saveFile(fname()+'.model.json',buildModelJSON()),
+ dlanim:()=>{const n=$('#axSel').value;if(!anims[n])return toast('No animation picked');const t=buildAnimJSON(n,$('#axShapes').checked);if(t)saveFile(safe(n)+'.anim.json',t)},
+ cpanim:()=>{const n=$('#axSel').value;if(!anims[n])return toast('No animation picked');const t=buildAnimJSON(n,$('#axShapes').checked);if(t)copy(t,'Animation JSON copied')},
  cppiv:()=>copy(buildModelJSON(),'Model JSON copied'),
  import:()=>$('#fImp').click(),open:()=>$('#fOpen').click(),
  projects:openProjects,link:()=>{$('#lmodal').hidden=false;lkRender()},lclose:()=>{$('#lmodal').hidden=true},lgen:lkGen,lconn:lkConnect,ldisc:()=>lkDisconnect(true),lsend:lkSend,
@@ -1325,7 +1328,39 @@ function openExport(){
  if(!cur())document.querySelector('input[name=scope][value=all]').checked=true;
  $('#modal').hidden=false;refreshExport();
 }
+/* just one animation and the parts it moves */
+function animTargets(name){
+ const a=anims[name],tracked=Object.keys(a.tracks).map(Number).filter(id=>byId(id)&&a.tracks[id].length);
+ const inc=new Set();
+ for(const id of tracked){inc.add(id);ancestors(byId(id)).forEach(g=>inc.add(g.id));if(isG(byId(id)))descOf(id).forEach(d=>inc.add(d.id))} // parents keep the hierarchy, a moving group carries its contents
+ return{tracked,inc};
+}
+function buildAnimJSON(name,withShapes){
+ const {tracked,inc}=animTargets(name);if(!tracked.length){toast('That animation has no keys yet');return null}
+ if(withShapes){
+  const list=objs.filter(o=>inc.has(o.id)&&!isG(o)&&!o.air),gs=objs.filter(o=>inc.has(o.id)&&isG(o));
+  return buildModelJSON(list,gs,name);
+ }
+ const x=exportAnims(new Set(tracked),name);
+ const out={format:'nugget-anim',version:1,name,note:'Only the animation. Match targets to your model by bindName (or id), then play clips with THREE.AnimationMixer.',
+  targets:tracked.map(id=>{const o=byId(id);return{id,name:safe(o.name),bindName:bindName(o),label:o.name,group:isG(o)}}),...x};
+ return JSON.stringify(out,(k,v)=>(k==='values'||k==='times')?JSON.stringify(v):v,2).replace(/"(\[[-\d.,e]*\])"/g,'$1');
+}
+function renderAnimExport(){
+ const el=$('#animExp'),names=Object.keys(anims).filter(n=>Object.values(anims[n].tracks).some(K=>K.length));
+ if(!names.length){el.innerHTML='';return}
+ const keep=$('#axSel')?$('#axSel').value:curAnim;
+ el.innerHTML=`<h3 class="s">Just an animation</h3>
+  <label class="f"><span>Animation</span><select id="axSel">${names.map(n=>`<option ${n===keep?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
+  <label class="chk"><input type="checkbox" id="axShapes" checked> Include the shapes of the parts it moves</label>
+  <p class="mut" id="axInfo"></p>
+  <div class="tools"><button class="b pri" data-cmd="dlanim">Download anim .json</button><button class="b" data-cmd="cpanim">Copy anim JSON</button></div>`;
+ animExpInfo();
+}
+function animExpInfo(){const n=$('#axSel')&&$('#axSel').value;if(!n||!anims[n])return;const {tracked,inc}=animTargets(n),parts=objs.filter(o=>inc.has(o.id)&&!isG(o)&&!o.air).length;
+ $('#axInfo').textContent=`${tracked.length} animated item${tracked.length===1?'':'s'}${$('#axShapes').checked?`, ${parts} part${parts===1?'':'s'} included`:', no shapes (animation only)'} · ${anims[n].len}s${anims[n].loop?' looping':''}`}
 function refreshExport(){
+ if(!$('#animExp').contains(document.activeElement))renderAnimExport();else animExpInfo();
  const list=exportList();let V=0,F=0;
  for(const o of list){const g=meshes.get(o.id).geometry;V+=g.attributes.position.count;F+=(g.index?g.index.count:g.attributes.position.count)/3}
  $('#estats').textContent=list.length?`${list.length} object${list.length>1?'s':''} · ${V} vertices · ${Math.round(F)} triangles. Names become OBJ object names (spaces turn into _).`:'Nothing selected. Pick "All visible objects" or select an object.';
@@ -1344,10 +1379,10 @@ async function saveFile(name,text){
 }
 /* whole model as JSON: every part's mesh (vertices relative to its pivot) + pivot, rotation, scale, material.
    In a game: mesh.position = pivot, mesh.rotation = rotationRad, mesh.scale = scale → rotating it swings around the pivot. */
-function buildModelJSON(){
- const list=exportList(),scope=document.querySelector('input[name=scope]:checked').value,s=cur();
+function buildModelJSON(listO,gsO,onlyAnim){
+ const list=listO||exportList(),scope=document.querySelector('input[name=scope]:checked').value,s=cur();
  // groups that go in the file: all visible ones, or the selected group and the groups inside it
- const gs=scope==='sel'?(isG(s)?[s,...descOf(s.id).filter(isG)]:[]):objs.filter(o=>isG(o)&&effVis(o));
+ const gs=gsO||(scope==='sel'?(isG(s)?[s,...descOf(s.id).filter(isG)]:[]):objs.filter(o=>isG(o)&&effVis(o)));
  const gset=new Set(gs.map(g=>g.id));
  gs.sort((a,b)=>ancestors(a).length-ancestors(b).length); // parents before children
  // transform relative to the parent group if that group is in the file, otherwise relative to the world
@@ -1367,7 +1402,7 @@ function buildModelJSON(){
  });
  const out={format:'nugget-model',version:2,name:fname(),
   note:'positions are local to each part (pivot = 0,0,0). pivot/rotation/scale are relative to the parent group (parent = a group id), or to the world when parent is null. Build the groups first (they are listed parents-first), add each part to its group, then rotate a part or group to animate around its pivot.',
-  groups,parts,...exportAnims(new Set([...gs.map(g=>g.id),...list.map(o=>o.id)]))};
+  groups,parts,...exportAnims(new Set([...gs.map(g=>g.id),...list.map(o=>o.id)]),onlyAnim)};
  // keep it readable but compact: big number arrays stay on one line
  return JSON.stringify(out,(k,v)=>(k==='positions'||k==='indices'||k==='values'||k==='times')?JSON.stringify(v):v,2).replace(/"(\[[-\d.,e]*\])"/g,'$1');
 }
@@ -1883,9 +1918,10 @@ $('#anim').addEventListener('change',e=>{
 $('#anim').addEventListener('keydown',e=>e.stopPropagation());
 addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#anim'))e.stopPropagation()},true); // timeline taps never reach the 3D view
 // in the model JSON: raw keyframes (animations) + three.js AnimationClip data baked at 30fps (clips)
-function exportAnims(ids){
+function exportAnims(ids,only){
  const animations=[],clips=[];
  for(const [name,a] of Object.entries(anims)){
+  if(only&&name!==only)continue;
   const tr=Object.entries(a.tracks).filter(([id,K])=>ids.has(+id)&&K.length&&byId(+id));if(!tr.length)continue;
   animations.push({name,length:a.len,loop:!!a.loop,smooth:!!a.smooth,tracks:tr.map(([id,K])=>({targetId:+id,target:bindName(byId(+id)),keys:K.map(k=>({t:k.t,pos:k.p,rot:k.r,rotRad:k.r.map(d=>f5(d*D2R)),scale:k.s}))}))});
   const n=Math.max(2,Math.round(a.len*30)+1),times=Array.from({length:n},(_,i)=>f5(Math.min(a.len,i/30))),ct=[];

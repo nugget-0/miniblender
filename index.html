@@ -239,6 +239,7 @@ const PRIM={
   return new THREE.LatheGeometry([new THREE.Vector2(ri,-h),new THREE.Vector2(ro,-h),new THREE.Vector2(ro,h),new THREE.Vector2(ri,h),new THREE.Vector2(ri,-h)],p.seg)}},
  sausage:{n:'Sausage',p:{len:2,r:.35,seg:16},g:p=>{
   // a capsule along X: round cap, straight middle, round cap
+  if(!isFinite(p.r)||p.r<=0)p.r=.35;if(!isFinite(p.len))p.len=2; // repair broken numbers
   const r=Math.max(.005,p.r),h=Math.max(0,p.len-2*r)/2,q=8,pts=[];
   for(let i=0;i<=q;i++){const a=-Math.PI/2+i/q*Math.PI/2;pts.push(new THREE.Vector2(r*Math.cos(a),-h+r*Math.sin(a)))}
   for(let i=0;i<=q;i++){const a=i/q*Math.PI/2;pts.push(new THREE.Vector2(r*Math.cos(a),h+r*Math.sin(a)))}
@@ -400,7 +401,7 @@ function togglePivot(){
  pivMode=!pivMode;select(sel);btns();
  if(pivMode)toast('Pivot mode: drag the gizmo to move the pivot, the mesh stays put');
 }
-function applyT(o,m){m.position.fromArray(o.pos);m.rotation.set(o.rot[0]*D2R,o.rot[1]*D2R,o.rot[2]*D2R);m.scale.fromArray(o.scl)}
+function applyT(o,m){for(const [k,d] of [['pos',0],['rot',0],['scl',1]])o[k]=o[k].map(v=>isFinite(v)?v:d);m.position.fromArray(o.pos);m.rotation.set(o.rot[0]*D2R,o.rot[1]*D2R,o.rot[2]*D2R);m.scale.fromArray(o.scl)}
 function syncFromMesh(o){
  const m=N(o.id);if(!m)return;
  o.pos=m.position.toArray().map(r4);
@@ -836,7 +837,7 @@ addEventListener('pointerup',()=>{
  sel=ids[ids.length-1];select(sel);toast(`${msel.size} selected`);
 });
 function sausageDrag(D,L1,L0,sym){
- const o=D.o,k=Math.abs(D.scl0.getComponent(D.a))||1,P=D.p0||(D.p0={...o.params});
+ const o=D.o,k=Math.abs(D.scl0.getComponent(D.a))||1,P=D.sp||(D.sp={...o.params});
  if(D.a===0)o.params.len=r4(Math.max(2*P.r,L1/k)); // the long side: longer or shorter
  else{o.params.r=r4(Math.max(.01,L1/k/2));o.params.len=r4(Math.max(P.len,2*o.params.r))} // the other sides: thicker or thinner, still round
  replaceGeo(o);

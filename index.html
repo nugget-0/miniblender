@@ -67,6 +67,18 @@ footer{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padd
 #modal,#pmodal,#lmodal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:9}
 #modal[hidden],#pmodal[hidden],#lmodal[hidden]{display:none}
 #lmodal .tools input{flex:1;min-width:120px;width:auto;text-transform:uppercase;letter-spacing:.08em}
+/* animator timeline */
+#anim{position:absolute;left:8px;right:8px;bottom:8px;background:color-mix(in srgb,var(--panel) 95%,transparent);border:1px solid var(--line);border-radius:12px;padding:8px 10px;z-index:3;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#anim[hidden]{display:none}
+.arow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.al{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--mut)}
+.al input[type=number]{width:64px}
+#anim select,#anim #aName{width:auto;max-width:150px}
+#aTime{font-weight:700;font-variant-numeric:tabular-nums;min-width:90px}
+#aTrack{position:relative;height:30px;margin:0 6px}
+#aT{position:absolute;left:0;right:0;top:8px;width:100%;margin:0}
+#aKeys{position:absolute;left:0;right:0;top:0;height:9px;pointer-events:none}
+#aKeys i{position:absolute;top:0;width:9px;height:9px;margin-left:-4.5px;background:#ffd23f;transform:rotate(45deg);border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
 /* colour swatches */
 .sw{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 8px}
 .sw button{width:26px;height:26px;border-radius:7px;border:1px solid var(--line);cursor:pointer;padding:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
@@ -133,7 +145,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
  <div class="grp"><small>Food</small><button class="b" data-add="donut">Donut</button><button class="b" data-add="pizza">Pizza Slice</button><button class="b" data-add="cheese">Cheese</button><button class="b" data-add="banana">Banana</button><button class="b" data-add="croissant">Croissant</button><button class="b" data-add="carrot">Carrot</button><button class="b" data-add="candy">Candy</button><button class="b" data-add="icecream">Ice Cream</button><button class="b" data-add="mushroom">Mushroom</button><button class="b" data-add="pancakes">Pancakes</button><button class="b" data-add="cookie">Cookie</button><button class="b" data-add="bun">Bun</button>
  </div>
  <div class="grp"><small>Tool</small>
-  <button class="b on" data-cmd="move">Move<kbd>W</kbd></button><button class="b" data-cmd="rotate">Rotate<kbd>E</kbd></button><button class="b" data-cmd="scale">Scale<kbd>R</kbd></button><button class="b" data-cmd="edit">Edit verts<kbd>Tab</kbd></button><button class="b" data-cmd="pivot">Pivot<kbd>P</kbd></button><button class="b" data-cmd="round">Round</button><button class="b" data-cmd="box">Box<kbd>hold T</kbd></button><button class="b" data-cmd="snap">Snap</button><button class="b" data-cmd="space">Local</button>
+  <button class="b on" data-cmd="move">Move<kbd>W</kbd></button><button class="b" data-cmd="rotate">Rotate<kbd>E</kbd></button><button class="b" data-cmd="scale">Scale<kbd>R</kbd></button><button class="b" data-cmd="edit">Edit verts<kbd>Tab</kbd></button><button class="b" data-cmd="pivot">Pivot<kbd>P</kbd></button><button class="b" data-cmd="round">Round</button><button class="b" data-cmd="box">Box<kbd>hold T</kbd></button><button class="b" data-cmd="animate">Animate</button><button class="b" data-cmd="snap">Snap</button><button class="b" data-cmd="space">Local</button>
  </div>
  <div class="grp"><small>Edit</small>
   <button class="b" data-cmd="undo">Undo</button><button class="b" data-cmd="redo">Redo</button><button class="b" data-cmd="dup">Duplicate</button><button class="b" data-cmd="del">Delete</button><button class="b" data-cmd="group">Group<kbd>Ctrl+G</kbd></button><button class="b" data-cmd="ungroup">Ungroup</button>
@@ -157,7 +169,20 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
  </ul>
 </aside>
 
-<main id="vp"><div id="hint">Object mode</div></main>
+<main id="vp"><div id="hint">Object mode</div>
+ <div id="anim" hidden>
+  <div class="arow">
+   <select id="aSel" aria-label="Animation"></select><input id="aName" aria-label="Animation name"><button class="b" data-cmd="anew">New anim</button><button class="b" data-cmd="adel">Delete anim</button>
+   <label class="al">Length (s) <input id="aLen" type="number" step="0.1" min="0.1"></label><label class="al"><input type="checkbox" id="aLoop"> Loop</label><label class="al"><input type="checkbox" id="aSmooth"> Smooth</label>
+  </div>
+  <div class="arow">
+   <button class="b pri" data-cmd="aplay" id="aPlayBtn">Play</button><button class="b" data-cmd="aprev">Prev key</button><button class="b" data-cmd="anext">Next key</button>
+   <button class="b pri" data-cmd="akey">Key<kbd>K</kbd></button><button class="b" data-cmd="aunkey">Delete key</button><label class="al"><input type="checkbox" id="aAuto" checked> Auto key</label>
+   <span id="aTime">0.00s</span>
+  </div>
+  <div id="aTrack"><div id="aKeys"></div><input type="range" id="aT" min="0" max="1" step="0.01" value="0" aria-label="Time"></div>
+ </div>
+</main>
 
 <aside id="right"><div id="props"></div></aside>
 
@@ -165,7 +190,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 <nav id="dock" aria-label="Phone tools">
  <button class="b" data-ph="menu">Menu</button><button class="b" data-ph="parts">Parts</button><button class="b" data-ph="props">Props</button><span class="sep"></span>
  <button class="b" data-cmd="move">Move</button><button class="b" data-cmd="rotate">Rotate</button><button class="b" data-cmd="scale">Scale</button><button class="b" data-cmd="pivot">Pivot</button><button class="b" data-cmd="round">Round</button><button class="b" data-cmd="edit">Verts</button><span class="sep"></span>
- <button class="b" data-ph="multi">Multi</button><button class="b" data-cmd="box">Box</button><button class="b" data-cmd="group">Group</button><button class="b on" data-cmd="airshow">Air</button><span class="sep"></span>
+ <button class="b" data-ph="multi">Multi</button><button class="b" data-cmd="box">Box</button><button class="b" data-cmd="group">Group</button><button class="b" data-cmd="animate">Anim</button><button class="b on" data-cmd="airshow">Air</button><span class="sep"></span>
  <button class="b" data-cmd="undo">Undo</button><button class="b" data-cmd="redo">Redo</button><button class="b" data-cmd="dup">Copy</button><button class="b" data-cmd="del">Delete</button><button class="b" data-cmd="focus">Focus</button><span class="sep"></span>
  <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Link</button><button class="b pri" data-cmd="expjson">Export</button><button class="b" data-cmd="phone">PC mode</button>
 </nav>
@@ -349,6 +374,7 @@ const pivMark=new THREE.Group();
  const dot=new THREE.Mesh(new THREE.SphereGeometry(.045,12,8),new THREE.MeshBasicMaterial({color:0xffd23f,depthTest:false}));dot.renderOrder=7;pivMark.add(dot)}
 pivMark.visible=false;scene.add(pivMark);
 const pivDummy=new THREE.Object3D();scene.add(pivDummy);
+let anims={}; // name -> {len,loop,smooth,tracks:{id:[{t,p,r,s}]}}
 const meshes=new Map(),gnodes=new Map();
 const cur=()=>objs.find(o=>o.id===sel)||null;
 /* ---------- groups: o.kind==='group' (a THREE.Group), any item can have o.parent = group id ---------- */
@@ -460,6 +486,7 @@ function originTo(kind){
  toast('Pivot moved to '+({center:'centre',bottom:'bottom',top:'top',world:'world origin'})[kind]);
 }
 function togglePivot(){
+ if(animOn)return toast('Close Animate to change pivots');
  if(edit)exitEdit(true);
  const o=cur();
  if(!pivMode&&!o)return toast('Select an object first');
@@ -511,12 +538,12 @@ function dropToFloor(o){
 
 /* ---------- undo / save ---------- */
 let undo=[],redo=[],last='';
-const snap=()=>JSON.stringify({objs,nid});
+const snap=()=>JSON.stringify({objs,nid,anims});
 function persist(){try{localStorage.setItem(KEY,last)}catch(e){}saveSoon()}
 function commit(){carveSoon();const s=snap();if(s===last)return;undo.push(last);if(undo.length>100)undo.shift();redo=[];last=s;persist();stats()}
 function restore(s){
  if(edit)exitEdit(true);
- const d=JSON.parse(s);objs=d.objs;nid=d.nid;rebuildAll();
+ const d=JSON.parse(s);objs=d.objs;nid=d.nid;anims=d.anims||{};if(curAnim&&!anims[curAnim])curAnim=Object.keys(anims)[0]||null;rebuildAll();if(animOn)renderAnimUI();
  if(!cur())sel=null;select(sel);persist();
 }
 function doUndo(){if(!undo.length)return toast('Nothing to undo');redo.push(last);last=undo.pop();restore(last);toast('Undo')}
@@ -535,11 +562,11 @@ function select(id,add){
  if(pivMode&&!(m&&effVis(o)&&!o.lock)){pivMode=false;btns()}
  if(!edit){
   if(pivMode){m.updateWorldMatrix(true,true);m.getWorldPosition(pivDummy.position);m.getWorldQuaternion(pivDummy.quaternion);tc.setMode('translate');tc.attach(pivDummy)}
-  else if(m&&effVis(o)&&!o.lock&&(mode!=='scale'||isG(o))){tc.setMode(mode);tc.attach(m)}else tc.detach();
+  else if(m&&effVis(o)&&!o.lock&&(mode!=='scale'||isG(o)||animOn)){tc.setMode(mode);tc.attach(m)}else tc.detach();
   if(m&&effVis(o)){helper=new THREE.BoxHelper(m,0xe4572e);scene.add(helper)}
   for(const k of msel)if(k!==sel){const n=N(k);if(n&&effVis(byId(k))){const h=new THREE.BoxHelper(n,0xf3a712);scene.add(h);xhelp.push(h)}}
  }
- renderList();renderProps();hint();refreshCorners();
+ renderList();renderProps();hint();refreshCorners();if(animOn)renderKeys();
 }
 
 /* ---------- objects ---------- */
@@ -788,13 +815,14 @@ tc.addEventListener('dragging-changed',e=>{
  }else{
   if(pivMode&&tc.object===pivDummy){const o=cur();if(o){setOrigin(o,pivDummy.position.clone());commit();renderProps();toast('Pivot moved')}}
   else if(edit&&ed){storeVerts();commit()}
+  else if(animOn){if(autoKey)addKey([...msel]);else toast('Press Key to keep this pose')}
   else{const o=cur();if(o){syncFromMesh(o);commit();renderProps()}}
  }
 });
 tc.addEventListener('objectChange',()=>{
  if(tc.object===pivDummy)return;
  if(edit&&ed&&tc.object===ed.dummy){if(ed.orig)applyVerts()}
- else{const o=cur();if(o){syncFromMesh(o);fillT(o)}}
+ else if(!animOn){const o=cur();if(o){syncFromMesh(o);fillT(o)}}
 });
 
 /* ---------- picking ---------- */
@@ -823,7 +851,7 @@ const SH=[];
  const h=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:c,depthTest:false}));
  h.renderOrder=8;h.userData={a,s,dir:new THREE.Vector3()};sh.add(h);SH.push(h);
 });
-const shActive=()=>{const o=cur(),m=o&&meshes.get(o.id);return !!(m&&mode==='scale'&&!edit&&!pivMode&&o.vis&&!o.lock)};
+const shActive=()=>{const o=cur(),m=o&&meshes.get(o.id);return !!(m&&mode==='scale'&&!edit&&!pivMode&&!animOn&&o.vis&&!o.lock)};
 function faceLocal(g,a,s){const b=g.boundingBox,c=b.getCenter(new THREE.Vector3());c.setComponent(a,s>0?b.max.getComponent(a):b.min.getComponent(a));return c}
 function updHandles(){
  sh.visible=shActive();if(!sh.visible)return;
@@ -1178,11 +1206,12 @@ RP.addEventListener('change',e=>{
 /* ---------- toolbar / commands ---------- */
 function setMode(m){pivMode=false;mode=m;tc.setMode(m);if(!edit)select(sel);btns();hint()}
 function btns(){
- const on={move:mode==='translate'&&!pivMode,rotate:mode==='rotate'&&!pivMode,scale:mode==='scale'&&!pivMode,edit,pivot:pivMode,box:boxMode,round:roundMode,airshow:!airHidden,phone,glowfx:glowOn,snap:snapOn,space:local,grid:grid.visible,axes:axes.visible,wireall:wireAll};
+ const on={move:mode==='translate'&&!pivMode,rotate:mode==='rotate'&&!pivMode,scale:mode==='scale'&&!pivMode,edit,pivot:pivMode,box:boxMode,round:roundMode,animate:animOn,airshow:!airHidden,phone,glowfx:glowOn,snap:snapOn,space:local,grid:grid.visible,axes:axes.visible,wireall:wireAll};
  for(const b of document.querySelectorAll('header [data-cmd],#dock [data-cmd]'))if(b.dataset.cmd in on)b.classList.toggle('on',on[b.dataset.cmd]);
 }
 function hint(){
  const o=cur();
+ if(animOn){$('#hint').textContent=(curAnim?curAnim+' · ':'')+(o?`${o.name}: move/rotate it, then Key (K)`:'Select a part or group to animate');return}
  if(eyeMode){$('#hint').textContent='Copy colour: tap the part whose colour you want';return}
  if(roundMode&&!edit){$('#hint').textContent=o&&!isG(o)?`${o.name} · Round: tap a yellow dot to round that corner`:'Round: select a part to see its corners';return}
  if(pivMode&&o){$('#hint').textContent=`${o.name} · Pivot mode: drag to place the pivot`;return}
@@ -1222,7 +1251,7 @@ const CMD={
  projects:openProjects,link:()=>{$('#lmodal').hidden=false;lkRender()},lclose:()=>{$('#lmodal').hidden=true},lgen:lkGen,lconn:lkConnect,ldisc:()=>lkDisconnect(true),lsend:lkSend,
 pclose:()=>{$('#pmodal').hidden=true},
  pcreate:()=>{const i=$('#pnew');newProject(i.value.trim()||'Untitled');i.value=''},
- save:()=>saveFile(safe(curName||'nugget-model')+'.project.json',JSON.stringify({app:'nugget-modeler',v:1,objs,nid})),
+ save:()=>saveFile(safe(curName||'nugget-model')+'.project.json',JSON.stringify({app:'nugget-modeler',v:1,objs,nid,anims})),
  new:()=>{openProjects();setTimeout(()=>$('#pnew').focus(),50)}
 };
 document.addEventListener('click',e=>{
@@ -1241,6 +1270,8 @@ addEventListener('keydown',e=>{
  if(c&&k==='g'){e.preventDefault();e.shiftKey?ungroup():groupSel();return}
  if(c||e.altKey)return;
  const map={w:CMD.move,e:CMD.rotate,r:CMD.scale,f:focus,p:togglePivot,h:()=>toggleVis(),delete:del,backspace:del,x:del,a:selAllVerts,g:CMD.grid};
+ if(animOn&&k===' '){e.preventDefault();togglePlay();return}
+ if(animOn&&k==='k'){addKey([...msel]);return}
  if(k==='tab'){e.preventDefault();toggleEdit();return}
  if(k==='escape'){if(!$('#modal').hidden)$('#modal').hidden=true;else if(edit)exitEdit();else select(null);return}
  if(map[k]){e.preventDefault();map[k]()}
@@ -1321,20 +1352,20 @@ function buildModelJSON(){
   if(!inside){const n=N(o.id);n.updateWorldMatrix(true,false);const v=new THREE.Vector3(),q=new THREE.Quaternion(),w=new THREE.Vector3();n.matrixWorld.decompose(v,q,w);const e=new THREE.Euler().setFromQuaternion(q);p=v.toArray();r=[e.x,e.y,e.z].map(a=>a*R2D);sc=w.toArray()}
   return{parent:inside?o.parent:null,parentName:inside?safe(byId(o.parent).name):null,pivot:p.map(f5),rotation:r.map(f5),rotationRad:r.map(d=>f5(d*D2R)),scale:sc.map(f5)};
  };
- const groups=gs.map(g=>({id:g.id,name:safe(g.name),label:g.name,...xf(g)}));
+ const groups=gs.map(g=>({id:g.id,name:safe(g.name),bindName:bindName(g),label:g.name,...xf(g)}));
  const parts=list.map(o=>{
   const g=meshes.get(o.id).geometry,pa=g.attributes.position.array;
   const idx=g.index?Array.from(g.index.array):Array.from({length:pa.length/3},(_,i)=>i);
-  return{id:o.id,name:safe(o.name),label:o.name,...xf(o),
+  return{id:o.id,name:safe(o.name),bindName:bindName(o),label:o.name,...xf(o),
    material:{color:o.color,roughness:o.rough,metalness:o.metal,opacity:o.opacity??1,glow:o.glow??0,smooth:o.smooth},
    vertexCount:pa.length/3,triangleCount:idx.length/3,
    positions:Array.from(pa,f5),indices:idx};
  });
  const out={format:'nugget-model',version:2,name:fname(),
   note:'positions are local to each part (pivot = 0,0,0). pivot/rotation/scale are relative to the parent group (parent = a group id), or to the world when parent is null. Build the groups first (they are listed parents-first), add each part to its group, then rotate a part or group to animate around its pivot.',
-  groups,parts};
+  groups,parts,...exportAnims(new Set([...gs.map(g=>g.id),...list.map(o=>o.id)]))};
  // keep it readable but compact: big number arrays stay on one line
- return JSON.stringify(out,(k,v)=>(k==='positions'||k==='indices')?JSON.stringify(v):v,2).replace(/"(\[[-\d.,e]*\])"/g,'$1');
+ return JSON.stringify(out,(k,v)=>(k==='positions'||k==='indices'||k==='values'||k==='times')?JSON.stringify(v):v,2).replace(/"(\[[-\d.,e]*\])"/g,'$1');
 }
 function loadModelJSON(d){
  if(edit)exitEdit(true);
@@ -1344,12 +1375,15 @@ function loadModelJSON(d){
   idMap.set(g.id,o.id);objs.push(o);const n=makeGroupNode(o);gnodes.set(o.id,n);pnode(o).add(n);if(o.parent==null)lastId=o.id;
  }
  for(const p of d.parts||[]){
-  const o=newObj('custom',p.label||p.name);o.parent=pid(p);
+  const o=newObj('custom',p.label||p.name);o.parent=pid(p);idMap.set(p.id,o.id);
   o.custom={p:p.positions.slice(),i:p.indices?p.indices.slice():null};
   o.pos=(p.pivot||[0,0,0]).slice();o.rot=(p.rotation||[0,0,0]).slice();o.scl=(p.scale||[1,1,1]).slice();
   const mt=p.material||{};if(mt.color)o.color=mt.color;if(mt.roughness!=null)o.rough=mt.roughness;if(mt.metalness!=null)o.metal=mt.metalness;if(mt.smooth!=null)o.smooth=mt.smooth;if(mt.opacity!=null)o.opacity=mt.opacity;if(mt.glow!=null)o.glow=mt.glow;
   objs.push(o);const m=makeMesh(o);pnode(o).add(m);meshes.set(o.id,m);if(o.parent==null||lastId==null)lastId=o.id;
  }
+ for(const an of d.animations||[]){let nm=an.name||'Anim',i=2;while(anims[nm])nm=(an.name||'Anim')+' '+i++;
+  const tracks={};for(const tr of an.tracks||[]){const nid2=idMap.get(tr.targetId);if(nid2!=null)tracks[nid2]=(tr.keys||[]).map(k=>({t:k.t,p:k.pos,r:k.rot,s:k.scale}))}
+  anims[nm]={len:an.length||2,loop:!!an.loop,smooth:!!an.smooth,tracks}}
  select(lastId);commit();focus();
 }
 function copy(text,msg){
@@ -1367,7 +1401,7 @@ $('#fOpen').addEventListener('change',async e=>{
  try{const d=JSON.parse(await f.text());
   if(d.format==='nugget-model'&&Array.isArray(d.parts)){loadModelJSON(d);toast('Added model '+f.name);return}
   if(!Array.isArray(d.objs))throw 0;
-  await openAsProject(f.name.replace(/(\.project)?\.json$/i,''),JSON.stringify({objs:d.objs,nid:d.nid||d.objs.reduce((a,o)=>Math.max(a,o.id+1),1)}));toast('Opened '+f.name+(IDB.db?' as a new project':''))}
+  await openAsProject(f.name.replace(/(\.project)?\.json$/i,''),JSON.stringify({objs:d.objs,anims:d.anims||{},nid:d.nid||d.objs.reduce((a,o)=>Math.max(a,o.id+1),1)}));toast('Opened '+f.name+(IDB.db?' as a new project':''))}
  catch(err){toast('That file is not a Nugget Modeler project')}
 });
 function importOBJ(text,fn){
@@ -1612,7 +1646,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSave()
 function setCur(){try{localStorage.setItem('nugget-modeler-current',curProj||'')}catch(e){}$('#pname').textContent=curName?'· '+curName:'';document.title=(curName?curName+' · ':'')+'Nugget Modeler'}
 function loadData(str){
  if(edit)exitEdit(true);
- const d=JSON.parse(str);objs=Array.isArray(d.objs)?d.objs:[];nid=d.nid||objs.reduce((a,o)=>Math.max(a,o.id+1),1);
+ if(animOn)toggleAnim();
+ const d=JSON.parse(str);anims=d.anims||{};curAnim=null;objs=Array.isArray(d.objs)?d.objs:[];nid=d.nid||objs.reduce((a,o)=>Math.max(a,o.id+1),1);
  undo=[];redo=[];last=snap();sel=null;msel=new Set();rebuildAll();select(null);
  try{localStorage.setItem(KEY,last)}catch(e){}
  stats();focus();
@@ -1766,6 +1801,94 @@ $('#lmodal').addEventListener('click',e=>{if(e.target.id==='lmodal')$('#lmodal')
 $('#lcode').addEventListener('keydown',e=>{if(e.key==='Enter')lkConnect()});
 addEventListener('pagehide',()=>lkDisconnect(false));
 
+/* ---------- Animator: keyframes per part/group, saved with the project and exported in the model JSON ---------- */
+let animOn=false,curAnim=null,animT=0,playing=false,lastTS=0,autoKey=true;
+const curA=()=>curAnim&&anims[curAnim]||null;
+const bindName=o=>safe(o.name).replace(/[.\[\]\/:]/g,'_'); // three.js can't bind names with dots
+function keyOf(n){return{p:n.position.toArray().map(r4),r:[n.rotation.x,n.rotation.y,n.rotation.z].map(v=>r4(v*R2D)),s:n.scale.toArray().map(r4)}}
+function sample(K,t,smooth){
+ let i=0;while(i<K.length-1&&K[i+1].t<=t)i++;
+ const a=K[i],b=K[Math.min(i+1,K.length-1)];
+ let f=(b===a||t<=a.t)?0:Math.min(1,(t-a.t)/((b.t-a.t)||1));if(smooth)f=f*f*(3-2*f);
+ const q=r=>new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0]*D2R,r[1]*D2R,r[2]*D2R));
+ return{p:new THREE.Vector3(...a.p).lerp(new THREE.Vector3(...b.p),f),q:q(a.r).slerp(q(b.r),f),s:new THREE.Vector3(...a.s).lerp(new THREE.Vector3(...b.s),f)};
+}
+function applyPose(){
+ const a=curA();
+ for(const o of objs){const n=N(o.id);if(!n)continue;const K=a&&a.tracks[o.id];
+  if(K&&K.length){const x=sample(K,animT,a.smooth);n.position.copy(x.p);n.quaternion.copy(x.q);n.scale.copy(x.s)}else applyT(o,n)}
+ if(helper)helper.update();
+}
+function restPose(){for(const o of objs){const n=N(o.id);if(n)applyT(o,n)}}
+function addKey(ids){
+ const a=curA();if(!a)return toast('Make an animation first');
+ ids=ids.filter(id=>N(id));if(!ids.length)return toast('Select a part or group to key');
+ for(const id of ids){const T=a.tracks[id]||(a.tracks[id]=[]),k={t:r4(animT),...keyOf(N(id))},j=T.findIndex(x=>Math.abs(x.t-k.t)<.005);if(j>=0)T[j]=k;else{T.push(k);T.sort((x,y)=>x.t-y.t)}}
+ commit();renderKeys();toast(`Key at ${animT.toFixed(2)}s`);
+}
+function delKey(){
+ const a=curA();if(!a)return;let n=0;
+ for(const id of msel){const T=a.tracks[id];if(!T)continue;const L=T.length;a.tracks[id]=T.filter(k=>Math.abs(k.t-animT)>=.005);n+=L-a.tracks[id].length;if(!a.tracks[id].length)delete a.tracks[id]}
+ if(!n)return toast('No key here for the selection');commit();applyPose();renderKeys();toast('Key deleted');
+}
+function keyTimes(onlySel){const a=curA();if(!a)return[];const ids=onlySel&&msel.size?[...msel]:Object.keys(a.tracks).map(Number);const t=new Set();ids.forEach(id=>(a.tracks[id]||[]).forEach(k=>t.add(k.t)));return[...t].sort((x,y)=>x-y)}
+function renderKeys(){const a=curA(),el=$('#aKeys');if(!a){el.innerHTML='';return}el.innerHTML=keyTimes(true).map(t=>`<i style="left:${Math.min(100,t/a.len*100)}%"></i>`).join('')}
+function updTime(){const a=curA();$('#aT').value=animT;$('#aTime').textContent=animT.toFixed(2)+'s'+(a?' / '+a.len.toFixed(2)+'s':'')}
+function renderAnimUI(){
+ const names=Object.keys(anims);if(curAnim&&!anims[curAnim])curAnim=null;if(!curAnim&&names.length)curAnim=names[0];
+ $('#aSel').innerHTML=names.map(n=>`<option ${n===curAnim?'selected':''}>${esc(n)}</option>`).join('')||'<option>(no animations)</option>';
+ const a=curA();$('#aName').value=curAnim||'';$('#aLen').value=a?a.len:'';$('#aLoop').checked=!!(a&&a.loop);$('#aSmooth').checked=!!(a&&a.smooth);
+ $('#aT').max=a?a.len:1;$('#aPlayBtn').textContent=playing?'Pause':'Play';updTime();renderKeys();hint();
+}
+function togglePlay(){if(!curA())return;playing=!playing;if(playing){lastTS=performance.now();const a=curA();if(animT>=a.len-1e-3)animT=0}$('#aPlayBtn').textContent=playing?'Pause':'Play'}
+function animTick(){
+ if(!animOn||!playing)return;const a=curA();if(!a){playing=false;return}
+ const now=performance.now(),dt=Math.min(.1,(now-lastTS)/1000);lastTS=now;animT+=dt;
+ if(animT>a.len){if(a.loop)animT%=a.len;else{animT=a.len;playing=false;$('#aPlayBtn').textContent='Play'}}
+ applyPose();updTime();
+}
+function toggleAnim(){
+ if(edit)exitEdit(true);pivMode=false;
+ animOn=!animOn;$('#anim').hidden=!animOn;
+ if(animOn){if(!Object.keys(anims).length){anims.Idle={len:2,loop:true,smooth:true,tracks:{}};commit()}animT=0;playing=false;renderAnimUI();applyPose();toast('Animate: pose things, press Key (K). Auto key saves a key when you let go.')}
+ else{playing=false;restPose()}
+ select(sel);btns();hint();
+}
+function newAnim(){let i=Object.keys(anims).length+1,n='Anim '+i;while(anims[n])n='Anim '+ ++i;anims[n]={len:2,loop:true,smooth:true,tracks:{}};curAnim=n;animT=0;commit();renderAnimUI();applyPose();setTimeout(()=>{$('#aName').focus();$('#aName').select()},30)}
+function deleteAnim(){if(!curAnim)return;const b=$('[data-cmd=adel]');if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Tap again';setTimeout(()=>{delete b.dataset.armed;b.textContent='Delete anim'},3000);return}
+ delete b.dataset.armed;b.textContent='Delete anim';delete anims[curAnim];curAnim=null;animT=0;commit();renderAnimUI();applyPose();toast('Animation deleted')}
+function jumpKey(dir){const T=keyTimes(true);if(!T.length)return toast('No keys yet');let t=dir>0?T.find(x=>x>animT+.004):[...T].reverse().find(x=>x<animT-.004);if(t==null)t=dir>0?T[0]:T[T.length-1];animT=t;playing=false;applyPose();renderAnimUI()}
+Object.assign(CMD,{animate:toggleAnim,anew:newAnim,adel:deleteAnim,aplay:togglePlay,akey:()=>addKey([...msel]),aunkey:delKey,aprev:()=>jumpKey(-1),anext:()=>jumpKey(1)});
+$('#anim').addEventListener('input',e=>{
+ const t=e.target,a=curA();
+ if(t.id==='aT'){animT=+t.value;playing=false;$('#aPlayBtn').textContent='Play';applyPose();updTime()}
+ else if(t.id==='aAuto')autoKey=t.checked;
+});
+$('#anim').addEventListener('change',e=>{
+ const t=e.target,a=curA();
+ if(t.id==='aSel'){curAnim=t.value;animT=0;playing=false;renderAnimUI();applyPose();return}
+ if(!a)return;
+ if(t.id==='aName'){const v=t.value.trim();if(v&&v!==curAnim&&!anims[v]){anims[v]=a;delete anims[curAnim];curAnim=v;commit()}renderAnimUI();return}
+ if(t.id==='aLen'){a.len=Math.max(.1,parseFloat(t.value)||a.len);animT=Math.min(animT,a.len)}
+ else if(t.id==='aLoop')a.loop=t.checked;else if(t.id==='aSmooth')a.smooth=t.checked;else return;
+ commit();renderAnimUI();applyPose();
+});
+$('#anim').addEventListener('keydown',e=>e.stopPropagation());
+addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#anim'))e.stopPropagation()},true); // timeline taps never reach the 3D view
+// in the model JSON: raw keyframes (animations) + three.js AnimationClip data baked at 30fps (clips)
+function exportAnims(ids){
+ const animations=[],clips=[];
+ for(const [name,a] of Object.entries(anims)){
+  const tr=Object.entries(a.tracks).filter(([id,K])=>ids.has(+id)&&K.length&&byId(+id));if(!tr.length)continue;
+  animations.push({name,length:a.len,loop:!!a.loop,smooth:!!a.smooth,tracks:tr.map(([id,K])=>({targetId:+id,target:bindName(byId(+id)),keys:K.map(k=>({t:k.t,pos:k.p,rot:k.r,rotRad:k.r.map(d=>f5(d*D2R)),scale:k.s}))}))});
+  const n=Math.max(2,Math.round(a.len*30)+1),times=Array.from({length:n},(_,i)=>f5(Math.min(a.len,i/30))),ct=[];
+  for(const [id,K] of tr){const P=[],Q=[],S=[];for(const t of times){const x=sample(K,t,a.smooth);P.push(...x.p.toArray().map(f5));Q.push(...x.q.toArray().map(f5));S.push(...x.s.toArray().map(f5))}
+   const b=bindName(byId(+id));ct.push({name:b+'.position',type:'vector',times,values:P},{name:b+'.quaternion',type:'quaternion',times,values:Q},{name:b+'.scale',type:'vector',times,values:S})}
+  clips.push({name,duration:a.len,tracks:ct});
+ }
+ return{animations,clips};
+}
+
 /* ---------- boot ---------- */
 function seed(){
  const a=newObj('box','Crate');a.pos=[0,.5,0];a.color='#c98b4f';a.smooth=false;
@@ -1774,7 +1897,7 @@ function seed(){
  objs=[a,b,c];
 }
 let saved=null;try{saved=localStorage.getItem(KEY)}catch(e){}
-if(saved){try{const d=JSON.parse(saved);if(!Array.isArray(d.objs))throw 0;objs=d.objs;nid=d.nid}catch(e){seed()}}else seed();
+if(saved){try{const d=JSON.parse(saved);if(!Array.isArray(d.objs))throw 0;objs=d.objs;nid=d.nid;anims=d.anims||{}}catch(e){seed()}}else seed();
 try{if(localStorage.getItem('nugget-modeler-axes')==='0')axes.visible=false}catch(e){}
 rebuildAll();last=snap();select(null);btns();
 {let p=null;try{p=localStorage.getItem('nugget-modeler-phone')}catch(e){}
@@ -1783,7 +1906,7 @@ initProjects();
 
 function resize(){const w=vp.clientWidth,h=vp.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(bloomOK){bloomComp.setSize(w,h);finalComp.setSize(w,h)}}
 const ro=new ResizeObserver(resize);ro.observe(vp);resize();
-(function loop(){requestAnimationFrame(loop);if((boxMode||tDown||box)&&!tc.dragging)orbit.enabled=false;orbit.update();if(helper)helper.update();updHandles();
+(function loop(){requestAnimationFrame(loop);animTick();if((boxMode||tDown||box)&&!tc.dragging)orbit.enabled=false;orbit.update();if(helper)helper.update();updHandles();
  xhelp.forEach(h=>h.update());updCorners();
  {const o=cur(),m=o&&N(o.id);pivMark.visible=!!(m&&effVis(o));
   if(pivMark.visible){if(pivMode&&tc.object===pivDummy)pivMark.position.copy(pivDummy.position);else m.getWorldPosition(pivMark.position);m.getWorldQuaternion(pivMark.quaternion)}}

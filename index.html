@@ -125,7 +125,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 <header>
  <div class="brand"><i></i>Nugget Modeler<span id="pname" title="Switch project"></span></div>
  <div class="grp"><small>Add</small>
-  <button class="b" data-add="box">Cube</button><button class="b" data-add="sphere">Sphere</button><button class="b" data-add="cyl">Cylinder</button><button class="b" data-add="tube">Hollow Cyl</button><button class="b" data-add="cone">Cone</button><button class="b" data-add="pyr">Pyramid</button><button class="b" data-add="prism">Prism</button><button class="b" data-add="torus">Torus</button><button class="b" data-add="ico">Icosphere</button><button class="b" data-add="plane">Plane</button><button class="b" data-add="knot">Knot</button><button class="b" data-add="air">Air block</button>
+  <button class="b" data-add="box">Cube</button><button class="b" data-add="sphere">Sphere</button><button class="b" data-add="cyl">Cylinder</button><button class="b" data-add="tube">Hollow Cyl</button><button class="b" data-add="sausage">Sausage</button><button class="b" data-add="cone">Cone</button><button class="b" data-add="pyr">Pyramid</button><button class="b" data-add="prism">Prism</button><button class="b" data-add="torus">Torus</button><button class="b" data-add="ico">Icosphere</button><button class="b" data-add="plane">Plane</button><button class="b" data-add="knot">Knot</button><button class="b" data-add="air">Air block</button>
  </div>
  <div class="grp"><small>Tool</small>
   <button class="b on" data-cmd="move">Move<kbd>W</kbd></button><button class="b" data-cmd="rotate">Rotate<kbd>E</kbd></button><button class="b" data-cmd="scale">Scale<kbd>R</kbd></button><button class="b" data-cmd="edit">Edit verts<kbd>Tab</kbd></button><button class="b" data-cmd="pivot">Pivot<kbd>P</kbd></button><button class="b" data-cmd="round">Round</button><button class="b" data-cmd="box">Box<kbd>hold T</kbd></button><button class="b" data-cmd="snap">Snap</button><button class="b" data-cmd="space">Local</button>
@@ -237,6 +237,12 @@ const PRIM={
   // a ring-shaped profile spun around the Y axis: outer wall, top rim, inner wall, bottom rim
   const ro=Math.max(.002,p.ro),ri=Math.min(Math.max(.001,p.ri),ro-.001),h=p.h/2;
   return new THREE.LatheGeometry([new THREE.Vector2(ri,-h),new THREE.Vector2(ro,-h),new THREE.Vector2(ro,h),new THREE.Vector2(ri,h),new THREE.Vector2(ri,-h)],p.seg)}},
+ sausage:{n:'Sausage',p:{len:2,r:.35,seg:16},g:p=>{
+  // a capsule along X: round cap, straight middle, round cap
+  const r=Math.max(.005,p.r),h=Math.max(0,p.len-2*r)/2,q=8,pts=[];
+  for(let i=0;i<=q;i++){const a=-Math.PI/2+i/q*Math.PI/2;pts.push(new THREE.Vector2(r*Math.cos(a),-h+r*Math.sin(a)))}
+  for(let i=0;i<=q;i++){const a=i/q*Math.PI/2;pts.push(new THREE.Vector2(r*Math.cos(a),h+r*Math.sin(a)))}
+  return new THREE.LatheGeometry(pts,Math.max(3,p.seg)).rotateZ(-Math.PI/2)}},
  cone:{n:'Cone',p:{r:.5,h:1,seg:24},g:p=>new THREE.ConeGeometry(p.r,p.h,p.seg)},
  pyr:{n:'Pyramid',p:{r:.7,h:1,sides:4},g:p=>new THREE.ConeGeometry(p.r,p.h,p.sides)},
  prism:{n:'Prism',p:{r:.6,h:1,sides:3},g:p=>new THREE.CylinderGeometry(p.r,p.r,p.h,p.sides)},
@@ -245,9 +251,9 @@ const PRIM={
  plane:{n:'Plane',p:{w:2,h:2,seg:1},g:p=>new THREE.PlaneGeometry(p.w,p.h,p.seg,p.seg).rotateX(-Math.PI/2)},
  knot:{n:'Knot',p:{r:.5,t:.15,ts:96,rs:12,p:2,q:3},g:p=>new THREE.TorusKnotGeometry(p.r,p.t,p.ts,p.rs,p.p,p.q)}
 };
-const LBL={w:'Width',h:'Height',d:'Depth',seg:'Segments',r:'Radius',ws:'Width segs',hs:'Height segs',rt:'Top radius',ro:'Outer radius',ri:'Inner radius',rb:'Bottom radius',R:'Ring radius',t:'Thickness',rs:'Radial segs',ts:'Tube segs',sides:'Sides',detail:'Detail',p:'Winds P',q:'Winds Q'};
+const LBL={w:'Width',h:'Height',d:'Depth',seg:'Segments',r:'Radius',ws:'Width segs',hs:'Height segs',rt:'Top radius',len:'Length',ro:'Outer radius',ri:'Inner radius',rb:'Bottom radius',R:'Ring radius',t:'Thickness',rs:'Radial segs',ts:'Tube segs',sides:'Sides',detail:'Detail',p:'Winds P',q:'Winds Q'};
 const IMIN={seg:1,ws:3,hs:2,rs:2,ts:3,sides:3,detail:0,p:1,q:1};
-const SMOOTH=new Set(['sphere','cyl','cone','torus','knot','custom']);
+const SMOOTH=new Set(['sausage','sphere','cyl','cone','torus','knot','custom']);
 
 /* ---------- three setup ---------- */
 const vp=$('#vp');
@@ -787,6 +793,7 @@ addEventListener('pointermove',e=>{
  const s0=D.scl0.getComponent(D.a),L0=D.L*Math.abs(s0);if(L0<1e-6)return;
  let L1=L0+(sym?2*t:t);if(snapOn)L1=Math.round(L1/.25)*.25;L1=Math.max(.01,L1);
  const s1=s0*L1/L0;
+ if(D.o.type==='sausage'&&!D.o.custom)return sausageDrag(D,L1,L0,sym);
  // the opposite side (or the middle, when symmetric) stays fixed in the world
  const lo=D.b.min.getComponent(D.a),hi=D.b.max.getComponent(D.a),c=sym?(lo+hi)/2:(D.s>0?lo:hi);
  const off=new THREE.Vector3().setComponent(D.a,(s0-s1)*c).applyQuaternion(D.m.quaternion);
@@ -828,6 +835,15 @@ addEventListener('pointerup',()=>{
  if(!b.add)msel=new Set();ids.forEach(id=>msel.add(id));
  sel=ids[ids.length-1];select(sel);toast(`${msel.size} selected`);
 });
+function sausageDrag(D,L1,L0,sym){
+ const o=D.o,k=Math.abs(D.scl0.getComponent(D.a))||1,P=D.p0||(D.p0={...o.params});
+ if(D.a===0)o.params.len=r4(Math.max(2*P.r,L1/k)); // the long side: longer or shorter
+ else{o.params.r=r4(Math.max(.01,L1/k/2));o.params.len=r4(Math.max(P.len,2*o.params.r))} // the other sides: thicker or thinner, still round
+ replaceGeo(o);
+ const newW=(D.a===0?o.params.len:2*o.params.r)*k,shift=sym?0:D.s*(newW-L0)/2; // keep the far side where it was
+ D.m.position.copy(D.pos0).add(new THREE.Vector3().setComponent(D.a,shift).applyQuaternion(D.m.quaternion));
+ syncFromMesh(o);fillT(o);
+}
 function drawBox(){const s=boxEl.style;s.display='block';s.left=Math.min(box.x0,box.x1)+'px';s.top=Math.min(box.y0,box.y1)+'px';s.width=Math.abs(box.x1-box.x0)+'px';s.height=Math.abs(box.y1-box.y0)+'px'}
 /* every part in the selection, with groups opened up into their parts */
 function selParts(){const out=new Map();for(const id of msel){const o=byId(id);if(!o)continue;(isG(o)?descOf(id):[o]).forEach(k=>{if(!isG(k))out.set(k.id,k)})}return[...out.values()]}

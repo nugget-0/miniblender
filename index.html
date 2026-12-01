@@ -140,7 +140,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
  <div class="grp"><small>Add</small>
   <button class="b" data-add="box">Cube</button><button class="b" data-add="sphere">Sphere</button><button class="b" data-add="cyl">Cylinder</button><button class="b" data-add="tube">Hollow Cyl</button><button class="b" data-add="sausage">Sausage</button><button class="b" data-add="cone">Cone</button><button class="b" data-add="pyr">Pyramid</button><button class="b" data-add="prism">Prism</button><button class="b" data-add="torus">Torus</button><button class="b" data-add="ico">Icosphere</button><button class="b" data-add="plane">Plane</button><button class="b" data-add="knot">Knot</button><button class="b" data-add="air">Air block</button>
  </div>
- <div class="grp"><small>More</small><button class="b" data-add="roundbox">Rounded Box</button><button class="b" data-add="wedge">Wedge</button><button class="b" data-add="dome">Dome</button><button class="b" data-add="arch">Arch</button><button class="b" data-add="spring">Spring</button><button class="b" data-add="star">Star</button><button class="b" data-add="heart">Heart</button><button class="b" data-add="gear">Gear</button><button class="b" data-add="plus">Plus</button><button class="b" data-add="egg">Egg</button><button class="b" data-add="teardrop">Teardrop</button><button class="b" data-add="gem">Gem</button>
+ <div class="grp"><small>More</small><button class="b" data-add="roundbox">Rounded Box</button><button class="b" data-add="wedge">Wedge</button><button class="b" data-add="dome">Dome</button><button class="b" data-add="arch">Arch</button><button class="b" data-add="spring">Spring</button><button class="b" data-add="star">Star</button><button class="b" data-add="heart">Heart</button><button class="b" data-add="gear">Gear</button><button class="b" data-add="plus">Plus</button><button class="b" data-add="egg">Egg</button><button class="b" data-add="teardrop">Teardrop</button><button class="b" data-add="gem">Gem</button><button class="b" data-cmd="text3d">3D Text</button>
  </div>
  <div class="grp"><small>Food</small><button class="b" data-add="donut">Donut</button><button class="b" data-add="pizza">Pizza Slice</button><button class="b" data-add="cheese">Cheese</button><button class="b" data-add="banana">Banana</button><button class="b" data-add="croissant">Croissant</button><button class="b" data-add="carrot">Carrot</button><button class="b" data-add="candy">Candy</button><button class="b" data-add="icecream">Ice Cream</button><button class="b" data-add="mushroom">Mushroom</button><button class="b" data-add="pancakes">Pancakes</button><button class="b" data-add="cookie">Cookie</button><button class="b" data-add="bun">Bun</button>
  </div>
@@ -272,6 +272,52 @@ function bendX(g,deg){if(Math.abs(deg)<.5)return g;g.computeBoundingBox();const 
 function longLathe(len,f,seg){const pts=[];for(let i=0;i<=32;i++){const t=i/32;pts.push([Math.max(0,f(t)),(t-.5)*len])}return lathe(pts,seg).rotateZ(-Math.PI/2)}
 const sector=(r,ang,t)=>{const A=Math.max(1,Math.min(359,ang))*Math.PI/180,pts=[[0,0]];for(let i=0;i<=24;i++){const a=-A/2+A*i/24;pts.push([Math.cos(a)*r,Math.sin(a)*r])}return ext(shp(pts),t).rotateX(-Math.PI/2)};
 const sizeRS=(p,a,S)=>{p[['w','h','d'][a]]=Math.max(.02,S)};
+/* Nugget designs: surface patterns (wood, metal...) projected from 3 sides, so they work on any shape without UVs.
+   NDesign.apply(material, 'wood', size, THREE) — size = how big the pattern is (1 = repeats every unit). */
+const NDesign=(function(){
+ const LIST={wood:'Wood',metal:'Brushed metal',carbon:'Carbon fiber',camo:'Camo',marble:'Marble',grunge:'Worn / dirty',speckle:'Speckled',scales:'Scales',bricks:'Bricks',stripes:'Stripes',checker:'Checker',dots:'Dots'};
+ const S=256,cache={};
+ const rng=seed=>()=>(seed=(seed*16807)%2147483647)/2147483647;
+ function vn(f,seed){const r=rng(seed),g=[];for(let i=0;i<f*f;i++)g.push(r());
+  return(x,y)=>{x*=f;y*=f;const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf),G=(a,b)=>g[(((b%f)+f)%f)*f+(((a%f)+f)%f)];
+   return G(xi,yi)*(1-u)*(1-v)+G(xi+1,yi)*u*(1-v)+G(xi,yi+1)*(1-u)*v+G(xi+1,yi+1)*u*v}}
+ function fbm(seed,base,oct){const ns=[];for(let o=0;o<oct;o++)ns.push(vn(base<<o,seed+o*101));return(x,y)=>{let s=0,a=.5,t=0;for(const n of ns){s+=n(x,y)*a;t+=a;a*=.5}return s/t}}
+ const fr=x=>x-Math.floor(x);
+ const GEN={
+  wood(){const w=fbm(7,4,4),g=fbm(9,8,3);return(x,y)=>{const ring=.5+.5*Math.sin((y*6+w(x,y)*2.2)*Math.PI*2);return .62+.3*Math.pow(ring,.7)+.22*(g(fr(x*2),fr(y*8))-.5)}},
+  metal(){const n=vn(64,3),m=fbm(5,4,3);return(x,y)=>.86+.22*(n(fr(x*.25),y)-.5)+.12*(m(x,y)-.5)},
+  carbon(){return(x,y)=>{const c=16,cx=Math.floor(x*c),cy=Math.floor(y*c),fx=fr(x*c),fy=fr(y*c),t=(cx+cy)%2?fx:fy;return .32+.55*Math.sin(t*Math.PI)+.12*((cx+cy)%2)}},
+  camo(){const a=fbm(11,4,4),b=fbm(23,4,4);return(x,y)=>{const n=a(x,y),m=b(x,y);return n<.44?.5:m<.47?.78:n<.58?1.02:1.25}},
+  marble(){const w=fbm(13,4,5);return(x,y)=>{const v=Math.abs(Math.sin((x*2+y*1+w(x,y)*3.5)*Math.PI));return 1.12-.5*Math.pow(1-v,10)-.08*w(x,y)}},
+  grunge(){const a=fbm(17,4,5),b=fbm(29,8,3);return(x,y)=>{const n=a(x,y),s=b(x,y);return .92+.25*(n-.5)-(s>.6?(s-.6)*2.2:0)}},
+  scales(){return(x,y)=>{const R=8,row=Math.floor(y*R),off=row%2?.5/R:0,cx=(Math.floor((x+off)*R)+.5)/R-off,dx=x-cx,dy=y-(row+1)/R,d=Math.hypot(dx,dy*1.2)*R;return d<.7?.75+.5*(1-d/.7)*(dy*R+1):.6}},
+  bricks(){const n=fbm(41,8,3);return(x,y)=>{const rows=8,row=Math.floor(y*rows),off=row%2?.125:0,fx=fr((x+off)*4),fy=fr(y*rows),mor=fx<.04||fy<.08;return mor?.5:.92+.25*(n(x,y)-.5)}},
+  stripes(){return(x,y)=>{const t=fr(x*8);return t<.5?1.1:.68}},
+  checker(){return(x,y)=>((Math.floor(x*8)+Math.floor(y*8))%2)?.68:1.1},
+  dots(){return(x,y)=>Math.hypot(fr(x*8)-.5,fr(y*8)-.5)<.28?.62:1.06}
+ };
+ function speckle(){const r=rng(37),n=vn(16,5),img=new Float32Array(S*S);for(let i=0;i<S*S;i++)img[i]=.95+.12*(n((i%S)/S,Math.floor(i/S)/S)-.5);
+  for(let k=0;k<1400;k++){const x=Math.floor(r()*S),y=Math.floor(r()*S),v=r()<.5?.55:1.3,s=r()<.2?2:1;for(let a=0;a<s;a++)for(let b=0;b<s;b++)img[((y+b)%S)*S+(x+a)%S]=v}return img}
+ function tex(d,T){if(cache[d])return cache[d];
+  const c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),im=g.createImageData(S,S);
+  let F=null,arr=null;if(d==='speckle')arr=speckle();else F=GEN[d]();
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){const i=y*S+x,v=Math.max(0,Math.min(1.5,arr?arr[i]:F(x/S,y/S)))/1.5*255;im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v;im.data[i*4+3]=255}
+  g.putImageData(im,0,0);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return cache[d]=t}
+ function apply(mat,d,size,T){
+  T=T||(typeof THREE!=='undefined'?THREE:null);if(!mat||!T)return;
+  const nd=mat.userData.nd,sc=1/Math.max(.01,+size||1);
+  if(!d||!LIST[d]){if(nd){mat.userData.nd=null;mat.onBeforeCompile=()=>{};mat.customProgramCacheKey=()=>'';mat.needsUpdate=true}return}
+  if(nd&&nd.d===d){nd.u.ndScale.value=sc;return}
+  const u={ndMap:{value:tex(d,T)},ndScale:{value:sc}};mat.userData.nd={d,u};
+  mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
+   sh.vertexShader='varying vec3 vNdP;\nvarying vec3 vNdN;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvNdP=position;vNdN=normal;');
+   sh.fragmentShader='uniform sampler2D ndMap;\nuniform float ndScale;\nvarying vec3 vNdP;\nvarying vec3 vNdN;\n'+sh.fragmentShader.replace('#include <color_fragment>',
+    '#include <color_fragment>\n{vec3 w=pow(abs(normalize(vNdN)),vec3(4.0));w/=(w.x+w.y+w.z+1e-5);vec3 q=vNdP*ndScale;\nfloat t=texture2D(ndMap,q.zy).r*w.x+texture2D(ndMap,q.xz).r*w.y+texture2D(ndMap,q.xy).r*w.z;\ndiffuseColor.rgb*=t*1.5;}')};
+  mat.customProgramCacheKey=()=>'nd_'+d;mat.needsUpdate=true;
+ }
+ return{LIST,apply};
+})();
+
 const PRIM={
  roundbox:{n:'Rounded Box',p:{w:1,h:1,d:1,r:.15,seg:4},rs:sizeRS,g:p=>{
   // a box whose grid is packed near the edges, then pushed onto a rounded surface; corners stay round at any size
@@ -505,7 +551,7 @@ function syncFromMesh(o){
 }
 function makeMesh(o){
  const m=new THREE.Mesh(buildGeo(o),new THREE.MeshStandardMaterial({color:o.color,roughness:o.rough,metalness:o.metal,flatShading:!o.smooth,wireframe:o.wire||wireAll,side:THREE.DoubleSide,transparent:(o.opacity??1)<1,opacity:o.opacity??1,depthWrite:(o.opacity??1)>=1,emissive:o.color,emissiveIntensity:o.glow??0}));
- m.userData.id=o.id;applyT(o,m);m.visible=o.vis&&!(o.air&&airHidden);if(o.air)airLook(m.material);return m;
+ m.userData.id=o.id;applyT(o,m);m.visible=o.vis&&!(o.air&&airHidden);if(o.air)airLook(m.material);else if(o.design)NDesign.apply(m.material,o.design,o.dscale??1);return m;
 }
 function updMat(o){
  const m=meshes.get(o.id);if(!m)return;const mt=m.material;
@@ -514,6 +560,7 @@ function updMat(o){
  mt.emissive.set(o.color);mt.emissiveIntensity=o.glow??0;
  const op=o.opacity??1,tr=op<1;mt.opacity=op;if(mt.transparent!==tr){mt.transparent=tr;mt.depthWrite=!tr;mt.needsUpdate=true}
  if(mt.flatShading!==!o.smooth){mt.flatShading=!o.smooth;mt.needsUpdate=true}
+ NDesign.apply(mt,o.design,o.dscale??1);
 }
 function replaceGeo(o){const m=meshes.get(o.id);if(!m)return;uncarve(m);m.geometry.dispose();m.geometry=buildGeo(o);carveSoon()}
 function rebuildAll(){
@@ -1109,6 +1156,57 @@ function parentSel(o,ids){
  const opts=objs.filter(g=>isG(g)&&!bad.has(g.id)).map(g=>`<option value="${g.id}" ${same&&o.parent===g.id?'selected':''}>${esc(g.name)}</option>`).join('');
  return `<select id="pParent" data-ids="${ids.join(',')}"><option value="">${same?'(none)':'(mixed)'}</option>${opts}</select>`;
 }
+const designUI=(o,all)=>`<label class="f"><span>${all?'Design all':'Design'}</span><select id="pDesign"><option value="">None (plain)</option>${Object.entries(NDesign.LIST).map(([k,n])=>`<option value="${k}" ${o&&o.design===k?'selected':''}>${n}</option>`).join('')}</select></label>
+ <label class="f"><span>Pattern size</span><input type="number" id="pDScale" step="0.1" min="0.05" value="${o&&o.dscale||1}"></label>`;
+/* ---------- 3D text ---------- */
+const FONTS={helvetiker_bold:'Helvetiker Bold',helvetiker_regular:'Helvetiker',optimer_bold:'Optimer Bold',gentilis_bold:'Gentilis Bold','droid/droid_sans_bold':'Droid Sans Bold','droid/droid_serif_bold':'Droid Serif Bold'},fontCache={};
+function loadFont(k){return fontCache[k]||(fontCache[k]=new Promise((ok,no)=>new THREE.FontLoader().load('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/fonts/'+k+'.typeface.json',ok,undefined,e=>{delete fontCache[k];no(e)})))}
+async function genText(o,first){
+ const T=o.text;let f;try{f=await loadFont(T.font)}catch(e){return toast('Could not load the font — check your internet')}
+ if(!byId(o.id))return;
+ const g=new THREE.TextGeometry((T.s||'').trim()||'?',{font:f,size:Math.max(.01,T.size),height:Math.max(0,T.depth),curveSegments:5,bevelEnabled:T.bevel>0,bevelThickness:T.bevel,bevelSize:T.bevel*.6,bevelSegments:2});
+ g.computeBoundingBox();const b=g.boundingBox;g.translate(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2);
+ o.custom={p:Array.from(g.attributes.position.array,r4),i:g.index?Array.from(g.index.array):null};o.off=null;g.dispose();
+ if(edit&&ed&&ed.o===o)exitEdit(true);
+ replaceGeo(o);if(first)dropToFloor(o);commit();if(sel===o.id)select(o.id);toast(first?'Added text — change it in the panel':'Text updated');
+}
+function addText(){
+ if(edit)exitEdit();
+ const o=newObj('box','Text');o.text={s:'Nugget',size:.5,depth:.15,bevel:.01,font:'helvetiker_bold'};o.smooth=false;
+ const t=orbit.target;o.pos=[r4(Math.round(t.x*2)/2),0,r4(Math.round(t.z*2)/2)];
+ objs.push(o);const m=makeMesh(o);root.add(m);meshes.set(o.id,m);select(o.id);toast('Loading font…');genText(o,true);
+}
+const textUI=o=>`<h3 class="s">3D Text</h3>
+ <label class="f"><span>Text</span><input id="pTs" maxlength="200" value="${esc(o.text.s)}"></label>
+ <label class="f"><span>Font</span><select id="pTfont">${Object.entries(FONTS).map(([k,n])=>`<option value="${k}" ${o.text.font===k?'selected':''}>${n}</option>`).join('')}</select></label>
+ <label class="f"><span>Letter size</span><input type="number" id="pTsize" step="0.05" min="0.01" value="${o.text.size}"></label>
+ <label class="f"><span>Depth</span><input type="number" id="pTdepth" step="0.02" min="0" value="${o.text.depth}"></label>
+ <label class="f"><span>Bevel</span><input type="number" id="pTbevel" step="0.005" min="0" value="${o.text.bevel}"></label>
+ <p class="mut">Changing these rebuilds the letters (vertex edits on the text are lost). Depth 0 makes flat text for decals.</p>`;
+/* ---------- array: repeat copies in a row or a ring ---------- */
+let arrN=5,arrOff=[0,1,0],arrRot=[0,0,0];
+const arrayUI=()=>`<h3 class="s">Array (repeat copies)</h3>
+ <label class="f"><span>Total count</span><input type="number" data-arr="n" min="2" max="500" step="1" value="${arrN}"></label>
+ <label class="f"><span>Step move X Y Z</span><span style="display:flex;gap:4px">${[0,1,2].map(i=>`<input type="number" data-arr="o${i}" step="0.1" value="${arrOff[i]}" aria-label="Move ${'XYZ'[i]}" style="width:100%;min-width:0">`).join('')}</span></label>
+ <label class="f"><span>Step turn X Y Z °</span><span style="display:flex;gap:4px">${[0,1,2].map(i=>`<input type="number" data-arr="r${i}" step="5" value="${arrRot[i]}" aria-label="Turn ${'XYZ'[i]}" style="width:100%;min-width:0">`).join('')}</span></label>
+ <div class="tools"><button class="b pri" data-cmd="array">Make copies</button></div>
+ <p class="mut">Each copy moves (and turns) one more step than the last. Count 10 + move Y 10 = 10 of them stacked 10 apart. For a ring, put the pivot at the ring's centre and use Step turn (e.g. 12 copies, turn Y 30).</p>`;
+function makeArray(){
+ if(edit)exitEdit();
+ const tops=[...msel].filter(id=>byId(id)&&!ancestors(byId(id)).some(a=>msel.has(a.id)));if(!tops.length)return toast('Select something first');
+ const made=[];
+ for(const tid of tops){
+  const o=byId(tid),src=[o,...(isG(o)?descOf(o.id):[])];
+  for(let k=1;k<arrN;k++){
+   const idMap=new Map(),copies=src.map(x=>{const c=JSON.parse(JSON.stringify(x));idMap.set(x.id,c.id=nid++);c.lock=false;return c});
+   copies.forEach((c,i)=>{if(i)c.parent=idMap.get(c.parent);if(c.airTarget!=null&&idMap.has(c.airTarget))c.airTarget=idMap.get(c.airTarget);if(Array.isArray(c.airTargets))c.airTargets=c.airTargets.map(id=>idMap.get(id)??id)});
+   const c0=copies[0];c0.name=uniqueName(o.name);c0.pos=o.pos.map((v,i)=>r4(v+arrOff[i]*k));c0.rot=o.rot.map((v,i)=>r4(v+arrRot[i]*k));
+   objs.push(...copies);made.push(c0.id);
+  }
+ }
+ rebuildAll();msel=new Set([...tops,...made]);sel=made[made.length-1];select(sel);commit();
+ toast(`Made ${made.length} cop${made.length===1?'y':'ies'} (all selected — Group them to keep them together)`);
+}
 function renderProps(){
  const P=$('#props'),o=cur();
  if(!o){P.innerHTML=`<h3>Inspector</h3><p class="mut">Click an object in the viewport or outliner to name it, move it, recolour it and reshape it. Add new shapes from the toolbar.</p><p class="mut">Drag to orbit, right-drag or two-finger drag to pan, scroll or pinch to zoom.</p>`;return}
@@ -1132,6 +1230,8 @@ function renderProps(){
   <label class="f"><span>Colour all</span><input type="color" id="mCol" value="${(selParts()[0]||{}).color||'#ffffff'}"></label>${swatchUI((selParts()[0]||{}).color)}
   <label class="f"><span>Opacity all</span><input type="range" id="mOpa" min="0" max="1" step="0.01" value="${(selParts()[0]||{}).opacity??1}"></label>
   <label class="f"><span>Brightness all</span><span style="display:flex;gap:6px;align-items:center"><input type="range" id="mGlow" min="0" max="2" step="0.01" value="${(selParts()[0]||{}).glow??0}" style="flex:1"><input type="number" id="mGlowN" min="0" step="0.1" value="${(selParts()[0]||{}).glow??0}" style="width:72px" aria-label="Brightness number"></span></label>
+  ${designUI(selParts()[0],true)}
+  ${arrayUI()}
   <h3 class="s">Copy all as another shape</h3>
  <label class="f"><span>Shape</span>${shapeSel()}</label>
  <div class="tools"><button class="b" data-cmd="dupas">Copy as this shape</button><button class="b" data-cmd="swapas">Change to this shape</button></div>
@@ -1146,12 +1246,14 @@ function renderProps(){
   <label class="f"><span>Colour all</span><input type="color" id="mCol" value="${(selParts()[0]||{}).color||'#ffffff'}"></label>${swatchUI((selParts()[0]||{}).color)}
   <label class="f"><span>Opacity all</span><input type="range" id="mOpa" min="0" max="1" step="0.01" value="${(selParts()[0]||{}).opacity??1}"></label>
   <label class="f"><span>Brightness all</span><span style="display:flex;gap:6px;align-items:center"><input type="range" id="mGlow" min="0" max="2" step="0.01" value="${(selParts()[0]||{}).glow??0}" style="flex:1"><input type="number" id="mGlowN" min="0" step="0.1" value="${(selParts()[0]||{}).glow??0}" style="width:72px" aria-label="Brightness number"></span></label>
+  ${designUI(selParts()[0],true)}
   ${tri('Position','pos',o.pos,0.1)}${tri('Rotation°','rot',o.rot,5)}${tri('Scale','scl',o.scl,0.1)}
   <p class="mut">${kidsOf(o.id).length} item${kidsOf(o.id).length===1?'':'s'} inside (${parts} part${parts===1?'':'s'}). Moving the group moves all of it. In the viewport, click again on a part to pick just that part.</p>
   <h3 class="s">Pivot</h3>
   <div class="tools"><button class="b ${pivMode?'on':''}" data-cmd="pivot">${pivMode?'Done placing':'Place pivot'}</button><button class="b" data-cmd="ocenter">To centre</button><button class="b" data-cmd="obottom">To bottom</button><button class="b" data-cmd="oworld">To world 0,0,0</button></div>
   <h3 class="s">Tools</h3>
-  <div class="tools"><button class="b" data-cmd="selkids">Select parts</button><button class="b" data-cmd="ungroup">Ungroup</button><button class="b" data-cmd="floor">Drop to floor</button><button class="b" data-cmd="reset">Reset transform</button><button class="b" data-cmd="dup">Duplicate</button><button class="b" data-cmd="del">Delete</button></div>`;
+  <div class="tools"><button class="b" data-cmd="selkids">Select parts</button><button class="b" data-cmd="ungroup">Ungroup</button><button class="b" data-cmd="floor">Drop to floor</button><button class="b" data-cmd="reset">Reset transform</button><button class="b" data-cmd="dup">Duplicate</button><button class="b" data-cmd="del">Delete</button></div>
+  ${arrayUI()}`;
   return;
  }
  const g=meshes.get(o.id).geometry;
@@ -1162,12 +1264,14 @@ function renderProps(){
  <label class="f"><span>Name</span><input id="pName" value="${esc(o.name)}"></label>
  <label class="f"><span>In group</span>${parentSel(o,[o.id])}</label>
  ${tri('Position','pos',o.pos,0.1)}${tri('Rotation°','rot',o.rot,5)}${tri('Scale','scl',o.scl,0.1)}
+ ${o.text?textUI(o):''}
  <h3 class="s">Material</h3>
  <label class="f"><span>Colour</span><input type="color" id="pCol" value="${o.color}"></label>${swatchUI(o.color)}
  <label class="f"><span>Roughness</span><input type="range" id="pRough" min="0" max="1" step="0.01" value="${o.rough}"></label>
  <label class="f"><span>Metalness</span><input type="range" id="pMetal" min="0" max="1" step="0.01" value="${o.metal}"></label>
  <label class="f"><span>Opacity</span><input type="range" id="pOpa" min="0" max="1" step="0.01" value="${o.opacity??1}"></label>
  <label class="f"><span>Brightness</span><span style="display:flex;gap:6px;align-items:center"><input type="range" id="pGlow" min="0" max="2" step="0.01" value="${o.glow??0}" style="flex:1"><input type="number" id="pGlowN" min="0" step="0.1" value="${o.glow??0}" style="width:72px" aria-label="Brightness number"></span></label>
+ ${o.air?'':designUI(o)}
  <label class="chk"><input type="checkbox" id="pSmooth" ${o.smooth?'checked':''}> Smooth shading</label>
  <label class="chk"><input type="checkbox" id="pWire" ${o.wire?'checked':''}> Wireframe</label>
  <label class="chk"><input type="checkbox" id="pAir" ${o.air?'checked':''}> Air: carves its shape out of parts it touches (not exported)</label>
@@ -1182,6 +1286,7 @@ function renderProps(){
  <div class="tools"><button class="b" data-cmd="dupas">Copy as this shape</button><button class="b" data-cmd="swapas">Change to this shape</button></div>
  <div class="tools"><button class="b" data-cmd="edit">Edit vertices</button><button class="b" data-cmd="floor">Drop to floor</button><button class="b" data-cmd="reset">Reset transform</button><button class="b" data-cmd="apply">Apply transform</button></div>
  <div class="tools"><button class="b" data-cmd="mx">Mirror X</button><button class="b" data-cmd="my">Mirror Y</button><button class="b" data-cmd="mz">Mirror Z</button></div>
+ ${arrayUI()}
  <h3 class="s">Round corners</h3>
  <label class="f"><span>Round size</span><input type="number" id="roundR" step="0.05" min="0.01" value="${roundR}"></label>
  <div class="tools"><button class="b ${roundMode?'on':''}" data-cmd="round">${roundMode?'Done rounding':'Show corners'}</button><button class="b" data-cmd="roundall">Round all</button></div>
@@ -1217,7 +1322,7 @@ function dupAs(replace){
   const n=newObj(asType,replace?undefined:undefined);
   const g1=PRIM[asType].g(n.params);g1.computeBoundingBox();const s1=g1.boundingBox.getSize(new THREE.Vector3()),c1=g1.boundingBox.getCenter(new THREE.Vector3());g1.dispose();
   // same look and place
-  Object.assign(n,{color:o.color,rough:o.rough,metal:o.metal,opacity:o.opacity,glow:o.glow,air:o.air,airTarget:o.airTarget,airTargets:o.airTargets?o.airTargets.slice():undefined,vis:o.vis,parent:o.parent??null,rot:o.rot.slice()});
+  Object.assign(n,{color:o.color,rough:o.rough,metal:o.metal,opacity:o.opacity,glow:o.glow,design:o.design,dscale:o.dscale,air:o.air,airTarget:o.airTarget,airTargets:o.airTargets?o.airTargets.slice():undefined,vis:o.vis,parent:o.parent??null,rot:o.rot.slice()});
   if(replace)n.name=o.name;
   // stretch the new shape so its box matches the old part's box (flat shapes keep their own thickness)
   n.scl=[0,1,2].map(k=>{const a=s0.getComponent(k),b=s1.getComponent(k);return r4(a<1e-6||b<1e-6?o.scl[k]:o.scl[k]*a/b)});
@@ -1242,6 +1347,7 @@ RP.addEventListener('input',e=>{
  if(t.id==='pullOn'){pullOn=t.checked;return}
  if(t.id==='pullR'){pullR=+t.value;return}
  if(t.id==='softR'){softR=Math.max(0,parseFloat(t.value)||0);return}
+ if(t.dataset.arr){const k=t.dataset.arr,v=parseFloat(t.value);if(!isFinite(v))return;if(k==='n')arrN=Math.max(2,Math.min(500,Math.round(v)));else if(k[0]==='o')arrOff[+k[1]]=v;else arrRot[+k[1]]=v;return}
  if(!o)return;
  if(t.id==='mCol'){selParts().forEach(p=>{p.color=t.value;updMat(p)});return}
  if(t.id==='mOpa'){selParts().forEach(p=>{p.opacity=+t.value;updMat(p)});return}
@@ -1254,7 +1360,11 @@ RP.addEventListener('input',e=>{
  else if(t.id==='pGlow'||t.id==='pGlowN'){const v=Math.max(0,parseFloat(t.value)||0);o.glow=v;updMat(o);if(t.id==='pGlow')$('#pGlowN').value=v;else $('#pGlow').value=Math.min(2,v)}
 });
 RP.addEventListener('change',e=>{
- const t=e.target,o=cur();if(!o||['multi','noiseAmt','shAmt','shAx','softR','pullOn','pullR','roundR','asType'].includes(t.id))return;
+ const t=e.target,o=cur();if(!o||t.dataset.arr||['multi','noiseAmt','shAmt','shAx','softR','pullOn','pullR','roundR','asType'].includes(t.id))return;
+ if(t.id==='pDesign'){selParts().forEach(p=>{if(t.value)p.design=t.value;else delete p.design;updMat(p)});commit();renderProps();toast(t.value?'Design: '+NDesign.LIST[t.value]:'Design removed');return}
+ if(t.id==='pDScale'){const v=Math.max(.05,parseFloat(t.value)||1);selParts().forEach(p=>{p.dscale=v;updMat(p)});commit();return}
+ const tk={pTs:'s',pTfont:'font',pTsize:'size',pTdepth:'depth',pTbevel:'bevel'}[t.id];
+ if(tk&&o.text){o.text[tk]=tk==='s'||tk==='font'?t.value:Math.max(tk==='size'?.01:0,parseFloat(t.value)||0);genText(o);return}
  if(t.id==='pAirX'){o.airExclude=t.checked;commit();renderProps();toast(o.airExclude?'Exclude mode: cuts everything except the ticked parts':'Only cuts the ticked parts');return}
  if(t.dataset.at){const id=+t.dataset.at,T=airT(o).filter(x=>x!==id);if(t.checked)T.push(id);o.airTargets=T;delete o.airTarget;commit();toast(T.length?(o.airExclude?`Skips ${T.length} part${T.length>1?'s':''}`:`Cuts ${T.length} target${T.length>1?'s':''}`):'Cuts every part it touches');return}
  if(t.id==='pParent'){reparent(t.dataset.ids.split(',').map(Number),t.value===''?null:+t.value);return}
@@ -1303,7 +1413,7 @@ const CMD={
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
  sh_squash:()=>shapeOp('squash','Squash/Stretch'),sh_bulge:()=>shapeOp('bulge','Bulge'),sh_wave:()=>shapeOp('wave','Wave'),sh_shear:()=>shapeOp('shear','Shear'),sh_melt:()=>shapeOp('melt','Melt'),sh_ripple:()=>shapeOp('ripple','Ripple'),
  sh_cylinderize:()=>shapeOp('cylinderize','Cylinderize'),sh_blockify:()=>shapeOp('blockify','Blockify'),sh_cut:()=>shapeOp('cut','Cut flat'),sh_symmetrize:()=>shapeOp('symmetrize','Symmetrize'),sh_solidify:()=>shapeOp('solidify','Solidify'),sh_simplify:()=>shapeOp('simplify','Simplify'),
- sh_inset:()=>shapeOp('inset','Inset'),vgrow:selGrow,vlinked:selLinked,vinvert:selInvert,
+ sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,vgrow:selGrow,vlinked:selLinked,vinvert:selInvert,
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
  airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},
  palsave:palSave,eyedrop:eyeDrop,dupas:()=>dupAs(false),swapas:()=>dupAs(true),
@@ -1463,7 +1573,7 @@ function buildModelJSON(listO,gsO,onlyAnim){
   const g=meshes.get(o.id).geometry,pa=g.attributes.position.array;
   const idx=g.index?Array.from(g.index.array):Array.from({length:pa.length/3},(_,i)=>i);
   return{id:o.id,name:safe(o.name),bindName:bindName(o),label:o.name,...xf(o),
-   material:{color:o.color,roughness:o.rough,metalness:o.metal,opacity:o.opacity??1,glow:o.glow??0,smooth:o.smooth},
+   material:{color:o.color,roughness:o.rough,metalness:o.metal,opacity:o.opacity??1,glow:o.glow??0,smooth:o.smooth,...(o.design?{design:o.design,designScale:o.dscale??1}:{})},
    vertexCount:pa.length/3,triangleCount:idx.length/3,
    positions:Array.from(pa,f5),indices:idx};
  });
@@ -1484,7 +1594,7 @@ function loadModelJSON(d){
   const o=newObj('custom',p.label||p.name);o.parent=pid(p);idMap.set(p.id,o.id);
   o.custom={p:p.positions.slice(),i:p.indices?p.indices.slice():null};
   o.pos=(p.pivot||[0,0,0]).slice();o.rot=(p.rotation||[0,0,0]).slice();o.scl=(p.scale||[1,1,1]).slice();
-  const mt=p.material||{};if(mt.color)o.color=mt.color;if(mt.roughness!=null)o.rough=mt.roughness;if(mt.metalness!=null)o.metal=mt.metalness;if(mt.smooth!=null)o.smooth=mt.smooth;if(mt.opacity!=null)o.opacity=mt.opacity;if(mt.glow!=null)o.glow=mt.glow;
+  const mt=p.material||{};if(mt.color)o.color=mt.color;if(mt.roughness!=null)o.rough=mt.roughness;if(mt.metalness!=null)o.metal=mt.metalness;if(mt.smooth!=null)o.smooth=mt.smooth;if(mt.opacity!=null)o.opacity=mt.opacity;if(mt.glow!=null)o.glow=mt.glow;if(mt.design){o.design=mt.design;o.dscale=mt.designScale??1}
   objs.push(o);const m=makeMesh(o);pnode(o).add(m);meshes.set(o.id,m);if(o.parent==null||lastId==null)lastId=o.id;
  }
  for(const an of d.animations||[]){let nm=an.name||'Anim',i=2;while(anims[nm])nm=(an.name||'Anim')+' '+i++;

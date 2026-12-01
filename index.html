@@ -770,9 +770,65 @@ const SHAPE={
   const out=keep.slice();for(let t=0;t<F.length;t+=3)out.push(D(F[t]),D(F[t+1]),D(F[t+2]));
   for(const {n,e:[a,b]} of ec.values())if(n===1)out.push(a,b,D(b),a,D(b),D(a)); // side walls along the edge of the picked area
   o.custom.i=out;const nm=new Array(p.length/3).fill(false);for(const v of dup.values())nm[v]=true;return nm},
- flat(o,m,s,a){const p=o.custom.p;let sum=0,k=0;for(let v=0;v<p.length/3;v++)if(m[v]){sum+=p[v*3+a];k++}const avg=sum/(k||1);for(let v=0;v<p.length/3;v++)if(m[v])p[v*3+a]=avg}
+ flat(o,m,s,a){const p=o.custom.p;let sum=0,k=0;for(let v=0;v<p.length/3;v++)if(m[v]){sum+=p[v*3+a];k++}const avg=sum/(k||1);for(let v=0;v<p.length/3;v++)if(m[v])p[v*3+a]=avg},
+ /* ---- more deform tools (axis = "Along axis") ---- */
+ squash(o,m,s,a){const p=o.custom.p,B=bboxP(p,m),f=Math.max(.05,1+s),g=1/Math.sqrt(f); // stretch along the axis, keep the volume
+  for(let v=0;v<p.length/3;v++){if(!W(m,v))continue;for(let i=0;i<3;i++)p[v*3+i]=B.c[i]+(p[v*3+i]-B.c[i])*(i===a?f:g)}},
+ bulge(o,m,s,a){const p=o.custom.p,B=bboxP(p,m),b=(a+1)%3,c=(a+2)%3,h=B.sz[a]||1; // fatter (or thinner with negative) in the middle
+  for(let v=0;v<p.length/3;v++){if(!W(m,v))continue;const k=Math.max(.02,1+s*Math.sin(Math.PI*(p[v*3+a]-B.mn[a])/h));
+   p[v*3+b]=B.c[b]+(p[v*3+b]-B.c[b])*k;p[v*3+c]=B.c[c]+(p[v*3+c]-B.c[c])*k}},
+ wave(o,m,s,a){const p=o.custom.p,B=bboxP(p,m),b=(a+1)%3,h=B.sz[a]||1,amp=s*.15*h;
+  for(let v=0;v<p.length/3;v++){if(!W(m,v))continue;p[v*3+b]+=amp*Math.sin(2*Math.PI*2*(p[v*3+a]-B.mn[a])/h)}},
+ shear(o,m,s,a){const p=o.custom.p,B=bboxP(p,m),b=(a+1)%3,h=B.sz[a]||1;
+  for(let v=0;v<p.length/3;v++){if(!W(m,v))continue;p[v*3+b]+=s*((p[v*3+a]-B.mn[a])/h-.5)*h}},
+ melt(o,m,s,a){const p=o.custom.p,B=bboxP(p,m),b=(a+1)%3,c=(a+2)%3,h=B.sz[a]||1,f=Math.max(0,Math.min(1,s));
+  for(let v=0;v<p.length/3;v++){if(!W(m,v))continue;const t=(p[v*3+a]-B.mn[a])/h,k=1+f*.8*(1-t)*(1-t);
+   p[v*3+a]=B.mn[a]+t*h*(1-f*.55);p[v*3+b]=B.c[b]+(p[v*3+b]-B.c[b])*k;p[v*3+c]=B.c[c]+(p[v*3+c]-B.c[c])*k}},
+ ripple(o,m,s,a){const p=o.custom.p,B=bboxP(p,m),b=(a+1)%3,c=(a+2)%3,S=Math.max(B.sz[b],B.sz[c])||1,amp=s*.06*S;
+  for(let v=0;v<p.length/3;v++){if(!W(m,v))continue;const d=Math.hypot(p[v*3+b]-B.c[b],p[v*3+c]-B.c[c]);p[v*3+a]+=amp*Math.cos(d/S*Math.PI*6)}},
+ cylinderize(o,m,s,a){const p=o.custom.p,B=bboxP(p,m),b=(a+1)%3,c=(a+2)%3,n=p.length/3,f=Math.max(-1,Math.min(1,s));let R=0,k=0;
+  for(let v=0;v<n;v++)if(W(m,v)){R+=Math.hypot(p[v*3+b]-B.c[b],p[v*3+c]-B.c[c]);k++}R/=k||1;
+  for(let v=0;v<n;v++){if(!W(m,v))continue;const x=p[v*3+b]-B.c[b],y=p[v*3+c]-B.c[c],l=Math.hypot(x,y);if(l<1e-9)continue;
+   p[v*3+b]+=(B.c[b]+x/l*R-p[v*3+b])*f;p[v*3+c]+=(B.c[c]+y/l*R-p[v*3+c])*f}},
+ blockify(o,m,s){const p=o.custom.p,g=Math.max(.005,Math.abs(s)*.2); // snap points to a grid for a chunky low-poly look
+  for(let v=0;v<p.length/3;v++){if(!W(m,v))continue;for(let i=0;i<3;i++)p[v*3+i]=Math.round(p[v*3+i]/g)*g}
+  weld(o);shMsg='grid '+r4(g);return null},
+ cut(o,m,s,a){const p=o.custom.p,B=bboxP(p,m),h=B.sz[a]||1,f=Math.max(0,Math.min(.98,Math.abs(s))); // flatten off the top (or bottom with negative)
+  const lim=s>=0?B.mx[a]-f*h:B.mn[a]+f*h;
+  for(let v=0;v<p.length/3;v++){if(!W(m,v))continue;if(s>=0)p[v*3+a]=Math.min(p[v*3+a],lim);else p[v*3+a]=Math.max(p[v*3+a],lim)}
+  weld(o);return null},
+ symmetrize(o,m,s,a){const p=o.custom.p,I=o.custom.i,n=p.length/3,sg=s<0?-1:1,eps=1e-5,side=v=>sg*p[v*3+a];
+  const keep=[];for(let t=0;t<I.length;t+=3){const T=[I[t],I[t+1],I[t+2]];if(T.every(v=>side(v)<=eps))continue;keep.push(...T)}
+  for(let v=0;v<n;v++)if(side(v)<0)p[v*3+a]=0;
+  for(let v=0;v<n;v++)p.push(p[v*3],p[v*3+1],p[v*3+2]);for(let v=0;v<n;v++)p[(n+v)*3+a]*=-1;
+  const out=keep.slice();for(let t=0;t<keep.length;t+=3)out.push(n+keep[t],n+keep[t+2],n+keep[t+1]);
+  o.custom.i=out;weld(o);shMsg=(sg>0?'+':'-')+'XYZ'[a]+' side copied to the other side of the pivot';return null},
+ solidify(o,m,s){const p=o.custom.p,I=o.custom.i,n=p.length/3,N=vNormals(p,I),th=s*.1;
+  for(let v=0;v<n;v++)for(let i=0;i<3;i++)p.push(p[v*3+i]-N[v*3+i]*th);
+  const out=I.slice(),ec=new Map();
+  for(let t=0;t<I.length;t+=3){out.push(n+I[t],n+I[t+2],n+I[t+1]);for(const [a,b] of [[I[t],I[t+1]],[I[t+1],I[t+2]],[I[t+2],I[t]]]){const k=a<b?a+'_'+b:b+'_'+a,r=ec.get(k);ec.set(k,r?{c:r.c+1,e:r.e}:{c:1,e:[a,b]})}}
+  let walls=0;for(const {c,e:[a,b]} of ec.values())if(c===1){out.push(b,a,n+a,b,n+a,n+b);walls++}
+  o.custom.i=out;shMsg='thickness '+r4(th)+(walls?'':' (closed shape — it now has an inner wall)');return null},
+ simplify(o,m,s){const p=o.custom.p,I=o.custom.i,n=p.length/3,B=bboxP(p,null),cells=Math.max(3,Math.round(60*(1-Math.min(.95,Math.abs(s))))),cs=Math.max(...B.sz)/cells||1;
+  const map=new Map(),acc=[],re=new Int32Array(n);
+  for(let v=0;v<n;v++){const k=[0,1,2].map(i=>Math.floor((p[v*3+i]-B.mn[i])/cs)).join(',');let id=map.get(k);if(id===undefined){id=acc.length;map.set(k,id);acc.push([0,0,0,0])}const A=acc[id];A[0]+=p[v*3];A[1]+=p[v*3+1];A[2]+=p[v*3+2];A[3]++;re[v]=id}
+  const P=[];for(const A of acc)P.push(A[0]/A[3],A[1]/A[3],A[2]/A[3]);
+  const out=[],seen=new Set();for(let t=0;t<I.length;t+=3){const a=re[I[t]],b=re[I[t+1]],c=re[I[t+2]];if(a===b||b===c||a===c)continue;
+   const k=[a,b,c].sort((x,y)=>x-y).join('_');if(seen.has(k))continue;seen.add(k);out.push(a,b,c)}
+  o.custom={p:P,i:out};shMsg=`${I.length/3} → ${out.length/3} triangles`;return null},
+ inset(o,m,s){const r=SHAPE.extrude(o,m,0);if(r===false)return false;const p=o.custom.p,c=[0,0,0];let k=0; // new face inside the picked one, ready to extrude
+  for(let v=0;v<r.length;v++)if(r[v]){for(let i=0;i<3;i++)c[i]+=p[v*3+i];k++}for(let i=0;i<3;i++)c[i]/=k||1;
+  const f=Math.max(.02,1-Math.min(.98,Math.abs(s)));for(let v=0;v<r.length;v++)if(r[v])for(let i=0;i<3;i++)p[v*3+i]=c[i]+(p[v*3+i]-c[i])*f;return r}
 };
-const WELD=new Set(['inflate','smooth','subdiv','extrude']),NEEDSEL=new Set(['extrude','flat']);
+let shMsg='';
+/* vertex-pick helpers: grow, linked, invert */
+function edAdj(){const geo=ed.m.geometry,pa=geo.attributes.position,ix=geo.index,vg=new Int32Array(pa.count);ed.groups.forEach((g,gi)=>g.forEach(i=>vg[i]=gi));
+ const nb=ed.groups.map(()=>new Set()),n=ix?ix.count:pa.count,at=t=>vg[ix?ix.getX(t):t];
+ for(let t=0;t+2<n;t+=3){const a=at(t),b=at(t+1),c=at(t+2);nb[a].add(b).add(c);nb[b].add(a).add(c);nb[c].add(a).add(b)}return nb}
+function selGrow(){if(!ed||!ed.s.size)return toast('Pick some vertices first');const nb=edAdj();for(const g of [...ed.s])nb[g].forEach(x=>ed.s.add(x));vertGizmo()}
+function selLinked(){if(!ed||!ed.s.size)return toast('Pick a vertex first');const nb=edAdj(),q=[...ed.s];while(q.length){const g=q.pop();for(const x of nb[g])if(!ed.s.has(x)){ed.s.add(x);q.push(x)}}vertGizmo();toast('Picked everything connected')}
+function selInvert(){if(!ed)return;const s=new Set();ed.groups.forEach((_,g)=>{if(!ed.s.has(g))s.add(g)});ed.s=s;vertGizmo()}
+const WELD=new Set(['inflate','smooth','subdiv','extrude','inset','symmetrize','solidify','simplify']),NEEDSEL=new Set(['extrude','flat','inset']),WHOLE=new Set(['symmetrize','solidify','simplify']);
 function shapeOp(key,label,ax){
  const o=cur();if(!o||isG(o))return toast('Select a part first');
  const was=edit;let keys=null;
@@ -780,24 +836,31 @@ function shapeOp(key,label,ax){
  if(NEEDSEL.has(key)&&!keys)return toast(was?'Pick some vertices first':'Open Edit verts (Tab), pick vertices, then use '+label);
  if(was)exitEdit(true);
  makeEditable(o);if(WELD.has(key))weld(o);
+ if(WHOLE.has(key))keys=null; // these always work on the whole part
+ shMsg='';
  const p=o.custom.p;let mask=keys?Array.from({length:p.length/3},(_,v)=>keys.has(kf(p[v*3],p[v*3+1],p[v*3+2]))):null;
  const r=SHAPE[key](o,mask,shAmt,ax??shAx);
  if(r===false){replaceGeo(o);commit();if(was)enterEdit();else renderProps();return}
- if(Array.isArray(r))mask=r;
+ if(Array.isArray(r))mask=r;else if(r===null)mask=null;
  o.custom.p=o.custom.p.map(r4);replaceGeo(o);commit();
  if(was){
   const P=o.custom.p,nk=mask?new Set(mask.map((on,v)=>on?kf(P[v*3],P[v*3+1],P[v*3+2]):null).filter(Boolean)):null;
   enterEdit();
   if(nk&&ed){const pa=ed.m.geometry.attributes.position;ed.groups.forEach((g,gi)=>{const i=g[0];if(nk.has(kf(pa.getX(i),pa.getY(i),pa.getZ(i))))ed.s.add(gi)});vertGizmo()}
  }else renderProps();
- toast(label+' done (Ctrl+Z to undo)');
+ toast(label+' done'+(shMsg?' — '+shMsg:'')+' (Ctrl+Z to undo)');
 }
 const shapeUI=inEdit=>`
  <h3 class="s">${inEdit?'Shape picked points':'Shape tools'}</h3>
  <label class="f"><span>Strength</span><input type="number" id="shAmt" step="0.05" value="${shAmt}"></label>
  <label class="f"><span>Along axis</span><select id="shAx">${['X','Y','Z'].map((n,i)=>`<option value="${i}" ${i===shAx?'selected':''}>${n}</option>`).join('')}</select></label>
  <div class="tools">${inEdit?'<button class="b pri" data-cmd="sh_extrude">Extrude</button><button class="b" data-cmd="sh_flatx">Flatten X</button><button class="b" data-cmd="sh_flaty">Flatten Y</button><button class="b" data-cmd="sh_flatz">Flatten Z</button>':''}<button class="b" data-cmd="sh_taper">Taper</button><button class="b" data-cmd="sh_twist">Twist</button><button class="b" data-cmd="sh_bend">Bend</button><button class="b" data-cmd="sh_spherize">Spherize</button><button class="b" data-cmd="sh_inflate">Inflate</button><button class="b" data-cmd="sh_smooth">Smooth</button><button class="b" data-cmd="sh_subdiv">Subdivide</button></div>
- ${inEdit?`<label class="f"><span>Soft radius</span><input type="number" id="softR" step="0.1" min="0" value="${softR}"></label><p class="mut">Soft radius above 0 makes nearby points follow when you drag, for smooth bumps and dents. Extrude uses Strength as the distance.</p>`:'<p class="mut">Each click applies once. Negative strength goes the other way. Subdivide then Smooth makes things rounder.</p>'}`;
+ ${inEdit?'<div class="tools"><button class="b pri" data-cmd="sh_inset">Inset</button><button class="b" data-cmd="vgrow">Grow pick</button><button class="b" data-cmd="vlinked">Pick linked</button><button class="b" data-cmd="vinvert">Invert pick</button></div>':''}
+ <h3 class="s">More shaping</h3>
+ <div class="tools"><button class="b" data-cmd="sh_squash">Squash/Stretch</button><button class="b" data-cmd="sh_bulge">Bulge</button><button class="b" data-cmd="sh_wave">Wave</button><button class="b" data-cmd="sh_shear">Shear</button><button class="b" data-cmd="sh_melt">Melt</button><button class="b" data-cmd="sh_ripple">Ripple</button><button class="b" data-cmd="sh_cylinderize">Cylinderize</button><button class="b" data-cmd="sh_blockify">Blockify</button><button class="b" data-cmd="sh_cut">Cut flat</button></div>
+ <div class="tools"><button class="b" data-cmd="sh_symmetrize">Symmetrize</button><button class="b" data-cmd="sh_solidify">Solidify</button><button class="b" data-cmd="sh_simplify">Simplify</button></div>
+ ${inEdit?`<label class="f"><span>Soft radius</span><input type="number" id="softR" step="0.1" min="0" value="${softR}"></label><p class="mut">Soft radius above 0 makes nearby points follow when you drag, for smooth bumps and dents. Extrude uses Strength as the distance. Inset makes a smaller face inside the picked one (Strength = how much smaller) — then Extrude it in or out for panels, grooves and vents.</p>`:'<p class="mut">Each click applies once. Negative strength goes the other way. Subdivide then Smooth makes things rounder.</p>'}
+ <p class="mut"><b>Squash/Stretch</b> keeps the volume. <b>Bulge</b> fattens the middle (negative pinches it). <b>Cut flat</b> slices off the top (negative: bottom). <b>Blockify</b> snaps to a grid (Strength × 0.2). <b>Symmetrize</b> copies the + side over the pivot to the − side (negative: the other way). <b>Solidify</b> gives a flat part thickness (Strength × 0.1). <b>Simplify</b> cuts triangles to make files smaller — higher Strength = simpler. Wave, Melt, Ripple and the rest go along the axis you pick. Most shapes need some detail to bend nicely: Subdivide first if it looks blocky.</p>`;
 function updVcount(){const e=$('#vcount');if(e&&ed)e.textContent=ed.s.size+' of '+ed.groups.length+' vertices picked'}
 
 /* ---------- transform control events ---------- */
@@ -1238,6 +1301,9 @@ const CMD={
  box:()=>{boxMode=!boxMode;orbit.enabled=!boxMode;btns();toast(boxMode?'Box select on: drag to select (Shift adds). Turn it off to orbit again.':'Box select off')},
  sh_taper:()=>shapeOp('taper','Taper'),sh_twist:()=>shapeOp('twist','Twist'),sh_bend:()=>shapeOp('bend','Bend'),sh_spherize:()=>shapeOp('spherize','Spherize'),
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
+ sh_squash:()=>shapeOp('squash','Squash/Stretch'),sh_bulge:()=>shapeOp('bulge','Bulge'),sh_wave:()=>shapeOp('wave','Wave'),sh_shear:()=>shapeOp('shear','Shear'),sh_melt:()=>shapeOp('melt','Melt'),sh_ripple:()=>shapeOp('ripple','Ripple'),
+ sh_cylinderize:()=>shapeOp('cylinderize','Cylinderize'),sh_blockify:()=>shapeOp('blockify','Blockify'),sh_cut:()=>shapeOp('cut','Cut flat'),sh_symmetrize:()=>shapeOp('symmetrize','Symmetrize'),sh_solidify:()=>shapeOp('solidify','Solidify'),sh_simplify:()=>shapeOp('simplify','Simplify'),
+ sh_inset:()=>shapeOp('inset','Inset'),vgrow:selGrow,vlinked:selLinked,vinvert:selInvert,
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
  airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},
  palsave:palSave,eyedrop:eyeDrop,dupas:()=>dupAs(false),swapas:()=>dupAs(true),

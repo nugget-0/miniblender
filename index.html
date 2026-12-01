@@ -1192,7 +1192,8 @@ RP.addEventListener('input',e=>{
 });
 RP.addEventListener('change',e=>{
  const t=e.target,o=cur();if(!o||['multi','noiseAmt','shAmt','shAx','softR','pullOn','pullR','roundR','asType'].includes(t.id))return;
- if(t.dataset.at){const id=+t.dataset.at,T=airT(o).filter(x=>x!==id);if(t.checked)T.push(id);o.airTargets=T;delete o.airTarget;commit();toast(T.length?`Cuts ${T.length} target${T.length>1?'s':''}`:'Cuts every part it touches');return}
+ if(t.id==='pAirX'){o.airExclude=t.checked;commit();renderProps();toast(o.airExclude?'Exclude mode: cuts everything except the ticked parts':'Only cuts the ticked parts');return}
+ if(t.dataset.at){const id=+t.dataset.at,T=airT(o).filter(x=>x!==id);if(t.checked)T.push(id);o.airTargets=T;delete o.airTarget;commit();toast(T.length?(o.airExclude?`Skips ${T.length} part${T.length>1?'s':''}`:`Cuts ${T.length} target${T.length>1?'s':''}`):'Cuts every part it touches');return}
  if(t.id==='pParent'){reparent(t.dataset.ids.split(',').map(Number),t.value===''?null:+t.value);return}
  if(t.id==='pName'){rename(o,t.value);return}
  if(t.id==='pSmooth'){o.smooth=t.checked;updMat(o)}
@@ -1578,7 +1579,7 @@ const CSG=(()=>{
 })();
 const airT=o=>Array.isArray(o.airTargets)?o.airTargets:(o.airTarget!=null?[o.airTarget]:[]);
 function airTargetUI(o){const T=airT(o);
- return `<div class="swl">Only cuts (tick none = every part it touches)</div><div class="atl">${objs.filter(x=>x!==o&&!x.air).map(x=>`<label class="chk"><input type="checkbox" data-at="${x.id}" ${T.includes(x.id)?'checked':''}> ${isG(x)?'Group: ':''}${esc(x.name)}</label>`).join('')||'<span class="mut">No other parts yet</span>'}</div>${T.some(id=>!byId(id))?'<p class="mut">Some targets were deleted.</p>':''}`}
+ return `<label class="chk"><input type="checkbox" id="pAirX" ${o.airExclude?'checked':''}> Exclude mode: cut everything except the ticked ones</label><div class="swl">${o.airExclude?'Never cuts (tick none = cuts every part it touches)':'Only cuts (tick none = every part it touches)'}</div><div class="atl">${objs.filter(x=>x!==o&&!x.air).map(x=>`<label class="chk"><input type="checkbox" data-at="${x.id}" ${T.includes(x.id)?'checked':''}> ${isG(x)?'Group: ':''}${esc(x.name)}</label>`).join('')||'<span class="mut">No other parts yet</span>'}</div>${T.some(id=>!byId(id))?'<p class="mut">Some targets were deleted.</p>':''}`}
 function airLook(mt){mt.color.set('#6ec6ff');mt.emissive.set('#6ec6ff');mt.emissiveIntensity=.6;mt.wireframe=true;mt.transparent=true;mt.opacity=.85;mt.depthWrite=false;mt.needsUpdate=true}
 let airHidden=false;try{airHidden=localStorage.getItem('nugget-modeler-airhidden')==='1'}catch(e){}
 function airVis(){for(const [id,m] of meshes){const o=byId(id);if(o&&o.air)m.visible=o.vis&&!airHidden}}
@@ -1596,7 +1597,7 @@ function applyCarves(){
   m.updateWorldMatrix(true,false);
   const base=m.userData.base||m.geometry;if(!base.boundingBox)base.computeBoundingBox();
   const wb=base.boundingBox.clone().applyMatrix4(m.matrixWorld);
-  const hits=airs.filter(x=>{if(!x.b.intersectsBox(wb))return false;const T=airT(x.o);return !T.length||T.includes(o.id)||ancestors(o).some(a=>T.includes(a.id))});
+  const hits=airs.filter(x=>{if(!x.b.intersectsBox(wb))return false;const T=airT(x.o);if(!T.length)return true;const hit=T.includes(o.id)||ancestors(o).some(a=>T.includes(a.id));return x.o.airExclude?!hit:hit});
   if(!hits.length){uncarve(m);continue}
   const sig=base.uuid+'|'+mSig(m)+'|'+hits.map(h=>h.o.id+':'+h.m.geometry.uuid+':'+mSig(h.m)).join(';');
   if(m.userData.carveSig===sig)continue;

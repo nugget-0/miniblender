@@ -153,7 +153,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
   <button class="b" data-cmd="undo">Undo</button><button class="b" data-cmd="redo">Redo</button><button class="b" data-cmd="dup">Duplicate</button><button class="b" data-cmd="del">Delete</button><button class="b" data-cmd="group">Group<kbd>Ctrl+G</kbd></button><button class="b" data-cmd="ungroup">Ungroup</button>
  </div>
  <div class="grp"><small>View</small>
-  <button class="b" data-cmd="vpersp">3D</button><button class="b" data-cmd="vtop">Top</button><button class="b" data-cmd="vfront">Front</button><button class="b" data-cmd="vright">Side</button><button class="b" data-cmd="focus">Focus<kbd>F</kbd></button><button class="b on" data-cmd="grid">Grid</button><button class="b on" data-cmd="axes">Axes</button><button class="b on" data-cmd="pivdot">Pivot dot</button><button class="b on" data-cmd="airshow">Air</button><button class="b" data-cmd="wireall">Wire</button><button class="b" data-cmd="phone">Phone mode</button><button class="b" data-cmd="glowfx">Glow</button>
+  <button class="b" data-cmd="vpersp">3D</button><button class="b" data-cmd="vtop">Top</button><button class="b" data-cmd="vfront">Front</button><button class="b" data-cmd="vright">Side</button><button class="b" data-cmd="focus">Focus<kbd>F</kbd></button><label class="b" title="Background colour" style="display:inline-flex;align-items:center;gap:6px">BG <input type="color" id="bgCol" value="#2b2d33" style="width:26px;height:20px;padding:0;border:0;background:none;cursor:pointer"></label><button class="b" data-cmd="bgreset" title="Default background">BG reset</button><button class="b on" data-cmd="grid">Grid</button><button class="b on" data-cmd="axes">Axes</button><button class="b on" data-cmd="pivdot">Pivot dot</button><button class="b on" data-cmd="airshow">Air</button><button class="b" data-cmd="wireall">Wire</button><button class="b" data-cmd="phone">Phone mode</button><button class="b" data-cmd="glowfx">Glow</button>
  </div>
  <div class="grp"><small>File</small>
   <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Send to device</button><button class="b pri" data-cmd="expjson">Export JSON</button><button class="b" data-cmd="export">Export…</button><button class="b" data-cmd="import">Import OBJ</button><button class="b" data-cmd="save">Save project</button><button class="b" data-cmd="open">Open project</button><button class="b" data-cmd="new">New project</button>
@@ -403,6 +403,10 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setClearColor(0x000000,0);
 vp.appendChild(renderer.domElement);
 const scene=new THREE.Scene();
+/* background colour (saved in this browser) */
+function setBg(c){const vpEl=document.getElementById('vp');if(!vpEl)return;vpEl.style.background=c||'';try{c?localStorage.setItem('nm_bg',c):localStorage.removeItem('nm_bg')}catch(e){}const i=document.getElementById('bgCol');if(i&&c)i.value=c}
+try{const c=localStorage.getItem('nm_bg');if(c)setBg(c)}catch(e){}
+document.getElementById('bgCol').addEventListener('input',e=>setBg(e.target.value));
 const camera=new THREE.PerspectiveCamera(50,1,0.01,2000);
 camera.position.set(5,4,6);
 const orbit=new THREE.OrbitControls(camera,renderer.domElement);
@@ -1569,7 +1573,7 @@ const CMD={
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
  sh_squash:()=>shapeOp('squash','Squash/Stretch'),sh_bulge:()=>shapeOp('bulge','Bulge'),sh_wave:()=>shapeOp('wave','Wave'),sh_shear:()=>shapeOp('shear','Shear'),sh_melt:()=>shapeOp('melt','Melt'),sh_ripple:()=>shapeOp('ripple','Ripple'),
  sh_cylinderize:()=>shapeOp('cylinderize','Cylinderize'),sh_blockify:()=>shapeOp('blockify','Blockify'),sh_cut:()=>shapeOp('cut','Cut flat'),sh_symmetrize:()=>shapeOp('symmetrize','Symmetrize'),sh_solidify:()=>shapeOp('solidify','Solidify'),sh_simplify:()=>shapeOp('simplify','Simplify'),
- sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
+ sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,bgreset:()=>{setBg('');toast('Background reset')},addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
  scb_raise:()=>setBrush('raise'),scb_dent:()=>setBrush('dent'),scb_smooth:()=>setBrush('smooth'),scb_flatten:()=>setBrush('flatten'),scb_pinch:()=>setBrush('pinch'),vgrow:selGrow,vlinked:selLinked,vinvert:selInvert,
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
  airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},

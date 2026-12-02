@@ -141,7 +141,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
  <div class="grp"><small>Add</small>
   <button class="b" data-add="box">Cube</button><button class="b" data-add="sphere">Sphere</button><button class="b" data-add="cyl">Cylinder</button><button class="b" data-add="tube">Hollow Cyl</button><button class="b" data-add="sausage">Sausage</button><button class="b" data-add="cone">Cone</button><button class="b" data-add="pyr">Pyramid</button><button class="b" data-add="prism">Prism</button><button class="b" data-add="torus">Torus</button><button class="b" data-add="ico">Icosphere</button><button class="b" data-add="plane">Plane</button><button class="b" data-add="knot">Knot</button><button class="b" data-add="air">Air block</button>
  </div>
- <div class="grp"><small>More</small><button class="b" data-add="roundbox">Rounded Box</button><button class="b" data-add="wedge">Wedge</button><button class="b" data-add="dome">Dome</button><button class="b" data-add="arch">Arch</button><button class="b" data-add="spring">Spring</button><button class="b" data-add="star">Star</button><button class="b" data-add="heart">Heart</button><button class="b" data-add="gear">Gear</button><button class="b" data-add="plus">Plus</button><button class="b" data-add="egg">Egg</button><button class="b" data-add="teardrop">Teardrop</button><button class="b" data-add="gem">Gem</button><button class="b" data-cmd="text3d">3D Text</button><button class="b" data-cmd="addattach">Attach point</button>
+ <div class="grp"><small>More</small><button class="b" data-add="roundbox">Rounded Box</button><button class="b" data-add="wedge">Wedge</button><button class="b" data-add="dome">Dome</button><button class="b" data-add="arch">Arch</button><button class="b" data-add="spring">Spring</button><button class="b" data-add="star">Star</button><button class="b" data-add="heart">Heart</button><button class="b" data-add="gear">Gear</button><button class="b" data-add="plus">Plus</button><button class="b" data-add="egg">Egg</button><button class="b" data-add="teardrop">Teardrop</button><button class="b" data-add="gem">Gem</button><button class="b" data-cmd="text3d">3D Text</button><button class="b" data-cmd="frose">🌹 Rose</button><button class="b" data-cmd="ftulip">🌷 Tulip</button><button class="b" data-cmd="fdaisy">🌼 Flower</button><button class="b" data-add="rose">Rose bloom</button><button class="b" data-add="petal">Petal</button><button class="b" data-add="leaf">Leaf</button><button class="b" data-add="stem">Stem</button><button class="b" data-cmd="addattach">Attach point</button>
  </div>
  <div class="grp" id="libGrp"><small>My parts</small></div>
  <div class="grp"><small>Food</small><button class="b" data-add="donut">Donut</button><button class="b" data-add="pizza">Pizza Slice</button><button class="b" data-add="cheese">Cheese</button><button class="b" data-add="banana">Banana</button><button class="b" data-add="croissant">Croissant</button><button class="b" data-add="carrot">Carrot</button><button class="b" data-add="candy">Candy</button><button class="b" data-add="icecream">Ice Cream</button><button class="b" data-add="mushroom">Mushroom</button><button class="b" data-add="pancakes">Pancakes</button><button class="b" data-add="cookie">Cookie</button><button class="b" data-add="bun">Bun</button>
@@ -320,7 +320,38 @@ const NDesign=(function(){
  return{LIST,apply};
 })();
 
+/* ---------- flower building blocks: petals and leaves are curved surfaces, merged into one mesh ---------- */
+function petalGeo(len,wid,cup,curl,seg,shape){ // grows up +Y from 0,0,0; inside of the cup faces -Z
+ const nu=Math.max(3,Math.round(seg)),nv=Math.max(2,Math.round(seg*.75)),P=[],I=[];
+ const W=u=>shape==='leaf'?wid*Math.pow(Math.sin(Math.PI*u),.85):shape==='daisy'?wid*Math.pow(Math.sin(Math.PI*Math.min(1,u*1.02)),.35)*(.6+.4*u):wid*Math.pow(Math.sin(Math.PI*Math.min(.999,u*.92+.04)),.6)*(.35+.65*u);
+ for(let i=0;i<=nu;i++){const u=i/nu,w=W(u);for(let j=0;j<=nv;j++){const v=j/nv*2-1,x=v*w;
+  let z=shape==='leaf'?-cup*Math.abs(v)*w:-cup*v*v*w*1.4;z+=curl*u*u*len;const y=u*len;P.push(x,y,z)}}
+ for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const a=i*(nv+1)+j,b=a+1,c=a+nv+1,d=c+1;I.push(a,c,b,b,c,d)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);return g;
+}
+function mergeGeos(list){const P=[];for(const g of list){const n=g.index?g.toNonIndexed():g,a=n.attributes.position.array;for(let i=0;i<a.length;i++)P.push(a[i]);if(n!==g)n.dispose();g.dispose()}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g}
+const M4=()=>new THREE.Matrix4(),D2=Math.PI/180;
+/* spiral of petals (golden angle): inner ones small, tight and upright, outer ones big and opening out */
+function bloom(r,n,open,seg,o={}){
+ n=Math.max(3,Math.round(n));const L=r*1.25,out=[];
+ for(let i=0;i<n;i++){const k=i/(n-1||1),len=L*(o.flat?1:(.42+.58*k)),wid=len*(o.wid||.62),tilt=(o.flat?open*90:(4+Math.pow(k,1.25)*open*88))*D2;
+  const g=petalGeo(len,wid,o.cup!=null?o.cup*(1-k*.4):(.75-k*.4),o.curl!=null?o.curl:.08+k*.28*open,seg,o.shape);
+  const rad=o.flat?r*.12:r*.06+k*r*.16,ang=(o.even?i/n*360:i*137.508)*D2;
+  g.applyMatrix4(M4().makeRotationY(ang).multiply(M4().makeTranslation(0,0,rad)).multiply(M4().makeRotationX(tilt)));out.push(g)}
+ return mergeGeos(out);
+}
 const PRIM={
+ rose:{n:'Rose',col:'#b3121f',sm:true,p:{r:.5,petals:26,open:.65,seg:8},g:p=>bloom(p.r,p.petals,Math.max(0,Math.min(1,p.open)),p.seg)},
+ tulip:{n:'Tulip',col:'#e8455a',sm:true,p:{r:.45,petals:6,open:.15,seg:8},g:p=>bloom(p.r,p.petals,Math.max(0,Math.min(1,p.open)),p.seg,{cup:.9,curl:.05,wid:.8,even:true,flat:false})},
+ daisy:{n:'Flower',col:'#f4f1ea',sm:true,p:{r:.5,petals:12,open:.85,seg:6},g:p=>bloom(p.r,p.petals,Math.max(0,Math.min(1,p.open)),p.seg,{flat:true,even:true,shape:'daisy',wid:.28,cup:.25,curl:.06})},
+ petal:{n:'Petal',col:'#d6243a',sm:true,p:{len:.5,w:.35,cup:.6,curl:.2,seg:8},g:p=>petalGeo(p.len,p.w,p.cup,p.curl,p.seg)},
+ leaf:{n:'Leaf',col:'#3f8f3a',sm:true,p:{len:.6,w:.22,fold:.35,bend:.25,seg:8},g:p=>petalGeo(p.len,p.w,p.fold,-p.bend,p.seg,'leaf').rotateX(-Math.PI/2)},
+ stem:{n:'Stem',col:'#3a7a33',sm:true,p:{h:1.5,r:.03,bend:.12,thorns:5,seg:8},g:p=>{
+  const h=Math.max(.05,p.h),c=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,0,0),new THREE.Vector3(p.bend*h,h/2,0),new THREE.Vector3(0,h,0)),list=[new THREE.TubeGeometry(c,24,Math.max(.002,p.r),Math.max(3,Math.round(p.seg)),false)];
+  const n=Math.max(0,Math.round(p.thorns));for(let i=0;i<n;i++){const t=.15+.7*(i+.5)/n,pt=c.getPoint(t),a=i*2.4;const th=new THREE.ConeGeometry(p.r*.7,p.r*3,5);th.translate(0,p.r*1.5,0);
+   th.applyMatrix4(M4().makeTranslation(pt.x,pt.y,pt.z).multiply(M4().makeRotationY(a)).multiply(M4().makeRotationZ(-Math.PI/2.4)));list.push(th)}
+  return mergeGeos(list)}},
  roundbox:{n:'Rounded Box',p:{w:1,h:1,d:1,r:.15,seg:4},rs:sizeRS,g:p=>{
   // a box whose grid is packed near the edges, then pushed onto a rounded surface; corners stay round at any size
   const r=Math.max(.002,Math.min(p.r,Math.min(p.w,p.h,p.d)/2-.001)),n=Math.max(1,Math.round(p.seg)),N=2*n+1,S=[p.w,p.h,p.d];
@@ -639,9 +670,25 @@ function select(id,add){
 function addPrim(type){
  if(edit)exitEdit();
  const air=type==='air',o=newObj(air?'box':type,air?'Air':undefined);if(air)o.air=true;
+ if(PRIM[type]&&PRIM[type].col){o.color=PRIM[type].col;o.rough=.55;o.metal=0}if(PRIM[type]&&PRIM[type].sm)o.smooth=true;
  const t=orbit.target;o.pos=[r4(Math.round(t.x*2)/2),0,r4(Math.round(t.z*2)/2)];
  objs.push(o);const m=makeMesh(o);root.add(m);meshes.set(o.id,m);
  dropToFloor(o);select(o.id);commit();toast('Added '+o.name);
+}
+/* a whole rose: head + stem + leaves, grouped, ready to recolour */
+function addFlower(kind){
+ if(edit)exitEdit();
+ const t=orbit.target,g={id:nid++,name:uniqueName(kind==='rose'?'Rose':kind==='tulip'?'Tulip':'Flower'),kind:'group',vis:true,lock:false,open:true,parent:null,pos:[r4(Math.round(t.x*2)/2),0,r4(Math.round(t.z*2)/2)],rot:[0,0,0],scl:[1,1,1]};
+ objs.push(g);
+ const part=(type,name,pos,rot,params,col)=>{const o=newObj(type,name);o.parent=g.id;o.pos=pos;o.rot=rot||[0,0,0];Object.assign(o.params,params||{});o.color=col||PRIM[type].col;o.rough=.55;o.metal=0;o.smooth=true;objs.push(o);return o};
+ const H=kind==='daisy'?1.1:1.4;
+ part('stem','Stem',[0,0,0],[0,0,0],{h:H,thorns:kind==='rose'?5:0,r:kind==='daisy'?.02:.03});
+ if(kind==='rose'){part('rose','Bloom',[0,H-.05,0]);for(let i=0;i<5;i++)part('leaf','Sepal',[0,H-.04,0],[-35,i*72,0],{len:.22,w:.06,fold:.2,bend:.3},'#2f6e2b')}
+ else if(kind==='tulip')part('tulip','Bloom',[0,H-.03,0]);
+ else{part('daisy','Petals',[0,H,0],[0,0,0]);part('sphere','Centre',[0,H+.02,0],[0,0,0],{r:.09,ws:16,hs:10},'#f0b81c')}
+ part('leaf','Leaf',[0,H*.35,0],[20,30,0],{len:kind==='tulip'?.8:.5,w:kind==='tulip'?.16:.2});
+ part('leaf','Leaf',[0,H*.55,0],[25,210,0],{len:kind==='tulip'?.7:.45,w:kind==='tulip'?.15:.18});
+ rebuildAll();msel=new Set([g.id]);sel=g.id;select(g.id);commit();toast('Added a '+g.name.toLowerCase()+' — open the group to tweak petals, leaves and colours');
 }
 function dup(){
  if(!cur())return;if(edit)exitEdit();
@@ -1573,7 +1620,7 @@ const CMD={
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
  sh_squash:()=>shapeOp('squash','Squash/Stretch'),sh_bulge:()=>shapeOp('bulge','Bulge'),sh_wave:()=>shapeOp('wave','Wave'),sh_shear:()=>shapeOp('shear','Shear'),sh_melt:()=>shapeOp('melt','Melt'),sh_ripple:()=>shapeOp('ripple','Ripple'),
  sh_cylinderize:()=>shapeOp('cylinderize','Cylinderize'),sh_blockify:()=>shapeOp('blockify','Blockify'),sh_cut:()=>shapeOp('cut','Cut flat'),sh_symmetrize:()=>shapeOp('symmetrize','Symmetrize'),sh_solidify:()=>shapeOp('solidify','Solidify'),sh_simplify:()=>shapeOp('simplify','Simplify'),
- sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,bgreset:()=>{setBg('');toast('Background reset')},addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
+ sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,frose:()=>addFlower('rose'),ftulip:()=>addFlower('tulip'),fdaisy:()=>addFlower('daisy'),bgreset:()=>{setBg('');toast('Background reset')},addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
  scb_raise:()=>setBrush('raise'),scb_dent:()=>setBrush('dent'),scb_smooth:()=>setBrush('smooth'),scb_flatten:()=>setBrush('flatten'),scb_pinch:()=>setBrush('pinch'),vgrow:selGrow,vlinked:selLinked,vinvert:selInvert,
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
  airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},

@@ -535,6 +535,17 @@ function originTo(kind){
  setOrigin(o,w);commit();if(was)enterEdit();else select(o.id);
  toast('Pivot moved to '+({center:'centre',bottom:'bottom',top:'top',world:'world origin'})[kind]);
 }
+/* copy another object's pivot point (its exact spot) onto the selected thing(s); the meshes stay where they are */
+let pivPick=false;
+function pivotFrom(src){
+ if(!src)return;const n=N(src.id);if(!n)return;n.updateWorldMatrix(true,false);const w=new THREE.Vector3().setFromMatrixPosition(n.matrixWorld);
+ const was=edit;if(was)exitEdit(true);
+ const ids=[...msel].filter(id=>id!==src.id&&byId(id));if(!ids.length)return toast('Select what should get the pivot first');
+ ids.forEach(id=>setOrigin(byId(id),w.clone()));commit();if(was)enterEdit();else select(sel);
+ toast(`Pivot set to ${src.name}'s pivot`+(ids.length>1?` (${ids.length} items)`:''));
+}
+const pivFromUI=o=>`<label class="f"><span>Pivot same as</span><select id="pivFrom"><option value="">Pick a part or group…</option>${objs.filter(x=>!msel.has(x.id)).map(x=>`<option value="${x.id}">${isG(x)?'Group: ':''}${esc(x.name)}</option>`).join('')}</select></label>
+ <div class="tools"><button class="b ${pivPick?'on':''}" data-cmd="pivpick">${pivPick?'Tap a part…':'Tap a part to copy its pivot'}</button></div>`;
 function togglePivot(){
  if(animOn)return toast('Close Animate to change pivots');
  if(edit)exitEdit(true);
@@ -951,6 +962,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
  ndc.set(px/r.width*2-1,-(py/r.height)*2+1);ray.setFromCamera(ndc,camera);
  const add=e.shiftKey||e.ctrlKey||e.metaKey||tapAdd;
  const hits=ray.intersectObjects([...meshes.values()].filter(m=>m.visible&&effVis(byId(m.userData.id))),false);
+ if(pivPick){pivPick=false;hint();if(!hits.length){renderProps();return toast('Missed. Tap the button again.')}pivotFrom(byId(hits[0].object.userData.id));return}
  if(eyeMode){eyeMode=false;hint();if(!hits.length){renderProps();return toast('Missed. Tap Copy from part again.')}const src=byId(hits[0].object.userData.id);applyColour(src.color);toast('Copied colour from '+src.name);return}
  if(!hits.length){if(!add)select(null);return}
  // first click picks the outermost group, clicking again goes one level deeper down to the part
@@ -1389,6 +1401,7 @@ function renderProps(){
   <p class="mut">${kidsOf(o.id).length} item${kidsOf(o.id).length===1?'':'s'} inside (${parts} part${parts===1?'':'s'}). Moving the group moves all of it. In the viewport, click again on a part to pick just that part.</p>
   <h3 class="s">Pivot</h3>
   <div class="tools"><button class="b ${pivMode?'on':''}" data-cmd="pivot">${pivMode?'Done placing':'Place pivot'}</button><button class="b" data-cmd="ocenter">To centre</button><button class="b" data-cmd="obottom">To bottom</button><button class="b" data-cmd="oworld">To world 0,0,0</button></div>
+  ${pivFromUI(o)}
   <h3 class="s">Tools</h3>
   <div class="tools"><button class="b pri" data-cmd="merge">Merge into one</button><button class="b" data-cmd="libsave">Save to library</button><button class="b" data-cmd="selkids">Select parts</button><button class="b" data-cmd="ungroup">Ungroup</button><button class="b" data-cmd="floor">Drop to floor</button><button class="b" data-cmd="reset">Reset transform</button><button class="b" data-cmd="dup">Duplicate</button><button class="b" data-cmd="del">Delete</button></div>
   ${arrayUI()}`;
@@ -1418,6 +1431,7 @@ function renderProps(){
  <h3 class="s">Pivot</h3>
  <p class="mut">Rotation and scale happen around the pivot (yellow dot). Put it where the joint is, like a shoulder or a hinge.</p>
  <div class="tools"><button class="b ${pivMode?'on':''}" data-cmd="pivot">${pivMode?'Done placing':'Place pivot'}</button><button class="b" data-cmd="ocenter">To centre</button><button class="b" data-cmd="obottom">To bottom</button><button class="b" data-cmd="otop">To top</button><button class="b" data-cmd="oworld">To world 0,0,0</button></div>
+ ${pivFromUI(o)}
  <h3 class="s">Tools</h3>
  <h3 class="s">Copy as another shape</h3>
  <label class="f"><span>Shape</span>${shapeSel()}</label>
@@ -1502,6 +1516,7 @@ RP.addEventListener('input',e=>{
 });
 RP.addEventListener('change',e=>{
  const t=e.target,o=cur();if(!o||t.dataset.arr||['multi','noiseAmt','shAmt','shAx','softR','pullOn','pullR','roundR','asType','sculptOn','scR','scS'].includes(t.id))return;
+ if(t.id==='pivFrom'){if(t.value)pivotFrom(byId(+t.value));return}
  if(t.id==='pDesign'){selParts().forEach(p=>{if(t.value)p.design=t.value;else delete p.design;updMat(p)});commit();renderProps();toast(t.value?'Design: '+NDesign.LIST[t.value]:'Design removed');return}
  if(t.id==='pDScale'){const v=Math.max(.05,parseFloat(t.value)||1);selParts().forEach(p=>{p.dscale=v;updMat(p)});commit();return}
  const tk={pTs:'s',pTfont:'font',pTsize:'size',pTdepth:'depth',pTbevel:'bevel'}[t.id];
@@ -1554,7 +1569,7 @@ const CMD={
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
  sh_squash:()=>shapeOp('squash','Squash/Stretch'),sh_bulge:()=>shapeOp('bulge','Bulge'),sh_wave:()=>shapeOp('wave','Wave'),sh_shear:()=>shapeOp('shear','Shear'),sh_melt:()=>shapeOp('melt','Melt'),sh_ripple:()=>shapeOp('ripple','Ripple'),
  sh_cylinderize:()=>shapeOp('cylinderize','Cylinderize'),sh_blockify:()=>shapeOp('blockify','Blockify'),sh_cut:()=>shapeOp('cut','Cut flat'),sh_symmetrize:()=>shapeOp('symmetrize','Symmetrize'),sh_solidify:()=>shapeOp('solidify','Solidify'),sh_simplify:()=>shapeOp('simplify','Simplify'),
- sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,addattach:addAttach,libsave:libSave,merge:mergeParts,
+ sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
  scb_raise:()=>setBrush('raise'),scb_dent:()=>setBrush('dent'),scb_smooth:()=>setBrush('smooth'),scb_flatten:()=>setBrush('flatten'),scb_pinch:()=>setBrush('pinch'),vgrow:selGrow,vlinked:selLinked,vinvert:selInvert,
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
  airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},

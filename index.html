@@ -341,7 +341,9 @@ function petalGeo(len,wid,cup,curl,seg,shape){ // grows up +Y from 0,0,0; inside
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);return g;
 }
 function mergeGeos(list){const P=[];for(const g of list){const n=g.index?g.toNonIndexed():g,a=n.attributes.position.array;for(let i=0;i<a.length;i++)P.push(a[i]);if(n!==g)n.dispose();g.dispose()}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g}
+ // weld shared corners so smooth shading is really smooth (and the exported file is smaller)
+ const map=new Map(),Q=[],I=[];for(let i=0;i<P.length;i+=3){const k=Math.round(P[i]*1e4)+','+Math.round(P[i+1]*1e4)+','+Math.round(P[i+2]*1e4);let id=map.get(k);if(id===undefined){id=Q.length/3;map.set(k,id);Q.push(P[i],P[i+1],P[i+2])}I.push(id)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(Q,3));g.setIndex(I);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g}
 const M4=()=>new THREE.Matrix4(),D2=Math.PI/180;
 /* spiral of petals (golden angle): inner ones small, tight and upright, outer ones big and opening out */
 function bloom(r,n,open,seg,o={}){

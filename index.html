@@ -131,6 +131,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 #dock .b{height:50px;min-width:56px;flex:none;font-size:12px;padding:0 10px}
 #dock .sep{flex:none;width:1px;background:var(--line);margin:6px 2px}
 @media(prefers-reduced-motion:no-preference){.b{transition:background .15s,border-color .15s}}
+.libi{display:inline-flex;gap:0}.libi .libx{padding-left:7px;padding-right:7px;opacity:.65}
 </style>
 </head>
 <body>
@@ -140,8 +141,9 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
  <div class="grp"><small>Add</small>
   <button class="b" data-add="box">Cube</button><button class="b" data-add="sphere">Sphere</button><button class="b" data-add="cyl">Cylinder</button><button class="b" data-add="tube">Hollow Cyl</button><button class="b" data-add="sausage">Sausage</button><button class="b" data-add="cone">Cone</button><button class="b" data-add="pyr">Pyramid</button><button class="b" data-add="prism">Prism</button><button class="b" data-add="torus">Torus</button><button class="b" data-add="ico">Icosphere</button><button class="b" data-add="plane">Plane</button><button class="b" data-add="knot">Knot</button><button class="b" data-add="air">Air block</button>
  </div>
- <div class="grp"><small>More</small><button class="b" data-add="roundbox">Rounded Box</button><button class="b" data-add="wedge">Wedge</button><button class="b" data-add="dome">Dome</button><button class="b" data-add="arch">Arch</button><button class="b" data-add="spring">Spring</button><button class="b" data-add="star">Star</button><button class="b" data-add="heart">Heart</button><button class="b" data-add="gear">Gear</button><button class="b" data-add="plus">Plus</button><button class="b" data-add="egg">Egg</button><button class="b" data-add="teardrop">Teardrop</button><button class="b" data-add="gem">Gem</button><button class="b" data-cmd="text3d">3D Text</button>
+ <div class="grp"><small>More</small><button class="b" data-add="roundbox">Rounded Box</button><button class="b" data-add="wedge">Wedge</button><button class="b" data-add="dome">Dome</button><button class="b" data-add="arch">Arch</button><button class="b" data-add="spring">Spring</button><button class="b" data-add="star">Star</button><button class="b" data-add="heart">Heart</button><button class="b" data-add="gear">Gear</button><button class="b" data-add="plus">Plus</button><button class="b" data-add="egg">Egg</button><button class="b" data-add="teardrop">Teardrop</button><button class="b" data-add="gem">Gem</button><button class="b" data-cmd="text3d">3D Text</button><button class="b" data-cmd="addattach">Attach point</button>
  </div>
+ <div class="grp" id="libGrp"><small>My parts</small></div>
  <div class="grp"><small>Food</small><button class="b" data-add="donut">Donut</button><button class="b" data-add="pizza">Pizza Slice</button><button class="b" data-add="cheese">Cheese</button><button class="b" data-add="banana">Banana</button><button class="b" data-add="croissant">Croissant</button><button class="b" data-add="carrot">Carrot</button><button class="b" data-add="candy">Candy</button><button class="b" data-add="icecream">Ice Cream</button><button class="b" data-add="mushroom">Mushroom</button><button class="b" data-add="pancakes">Pancakes</button><button class="b" data-add="cookie">Cookie</button><button class="b" data-add="bun">Bun</button>
  </div>
  <div class="grp"><small>Tool</small>
@@ -172,12 +174,12 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 <main id="vp"><div id="hint">Object mode</div>
  <div id="anim" hidden>
   <div class="arow">
-   <select id="aSel" aria-label="Animation"></select><input id="aName" aria-label="Animation name"><button class="b" data-cmd="anew">New anim</button><button class="b" data-cmd="adel">Delete anim</button>
+   <select id="aSel" aria-label="Animation"></select><input id="aName" aria-label="Animation name"><button class="b" data-cmd="anew">New anim</button><button class="b" data-cmd="adel">Delete anim</button><button class="b" data-cmd="adup">Duplicate</button><button class="b" data-cmd="arev">Reverse</button>
    <label class="al">Length (s) <input id="aLen" type="number" step="0.1" min="0.1"></label><label class="al"><input type="checkbox" id="aLoop"> Loop</label><label class="al"><input type="checkbox" id="aSmooth"> Smooth</label>
   </div>
   <div class="arow">
    <button class="b pri" data-cmd="aplay" id="aPlayBtn">Play</button><button class="b" data-cmd="aprev">Prev key</button><button class="b" data-cmd="anext">Next key</button>
-   <button class="b pri" data-cmd="akey">Key<kbd>K</kbd></button><button class="b" data-cmd="aunkey">Delete key</button><label class="al"><input type="checkbox" id="aAuto" checked> Auto key</label><label class="al">Speed <input type="range" id="aSpd" min="0.1" max="3" step="0.05" value="1" style="width:110px"> <b id="aSpdV">1×</b></label>
+   <button class="b pri" data-cmd="akey">Key<kbd>K</kbd></button><button class="b" data-cmd="aunkey">Delete key</button><button class="b" data-cmd="acopy">Copy pose</button><button class="b" data-cmd="apaste">Paste pose</button><label class="al">Ease <select id="aEase" disabled><option value="">Auto (anim setting)</option><option value="linear">Linear</option><option value="smooth">Smooth</option><option value="in">Slow start</option><option value="out">Slow end</option><option value="inout">Slow both</option><option value="back">Overshoot</option><option value="bounce">Bounce</option><option value="elastic">Elastic</option><option value="step">Snap (no blend)</option></select></label><label class="al"><input type="checkbox" id="aOnion"> Onion skin</label><label class="al"><input type="checkbox" id="aAuto" checked> Auto key</label><label class="al">Speed <input type="range" id="aSpd" min="0.1" max="3" step="0.05" value="1" style="width:110px"> <b id="aSpdV">1×</b></label>
    <span id="aTime">0.00s</span>
   </div>
   <div id="aTrack"><div id="aKeys"></div><input type="range" id="aT" min="0" max="1" step="0.01" value="0" aria-label="Time"></div>
@@ -697,7 +699,7 @@ function enterEdit(){
  pg.setAttribute('position',new THREE.Float32BufferAttribute(rep,3));
  pg.setAttribute('color',new THREE.BufferAttribute(new Float32Array(groups.length*3),3));
  const pts=new THREE.Points(pg,new THREE.PointsMaterial({size:8,sizeAttenuation:false,vertexColors:true,depthTest:false}));
- pts.renderOrder=5;m.add(pts);
+ pts.renderOrder=5;pts.visible=!sculptOn;m.add(pts);
  const dummy=new THREE.Object3D();m.add(dummy);
  ed={o,m,groups,pts,s:new Set(),dummy,orig:null,inv:null};
  edit=true;pivMode=false;if(helper){scene.remove(helper);helper=null}
@@ -1062,7 +1064,7 @@ function selParts(){const out=new Map();for(const id of msel){const o=byId(id);i
 /* ---------- Pull (vertex edit): press a point and drag to push that area out or in ---------- */
 let pullOn=true,pullR=0.35,pull=null;
 vp.addEventListener('pointerdown',e=>{
- if(!edit||!ed||!pullOn||tDown||boxMode||sdrag||box||e.button>0)return;
+ if(!edit||!ed||!pullOn||sculptOn||tDown||boxMode||sdrag||box||e.button>0)return;
  if(tc.object&&tc.axis!==null)return; // grabbing the gizmo, not a point
  const r=renderer.domElement.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,w=r.width,h=r.height;
  const ra=ed.pts.geometry.attributes.position,mw=ed.m.matrixWorld,v=new THREE.Vector3();ed.m.updateWorldMatrix(true,true);
@@ -1094,6 +1096,102 @@ addEventListener('pointerup',()=>{
  if(!P.moved){pickVert(P.px,P.py,P.shift);return} // a tap still picks the point
  storeVerts();commit();if(ed.s.size)vertGizmo();
 });
+
+/* ---------- Sculpt brush (vertex edit): drag across the surface ---------- */
+let sculptOn=false,scBrush='raise',scR=.15,scS=.5,sc=null;
+const SC_BR={raise:'Raise',dent:'Dent',smooth:'Smooth',flatten:'Flatten',pinch:'Pinch'};
+function scHit(e){
+ const r=renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,camera);
+ const h=ray.intersectObject(ed.m,false)[0];if(!h)return null;
+ const n=h.face?h.face.normal.clone():new THREE.Vector3(0,1,0);
+ return{p:ed.m.worldToLocal(h.point.clone()),n};
+}
+function scDab(h,k){
+ const ra=ed.pts.geometry.attributes.position,pa=ed.m.geometry.attributes.position,na=ed.m.geometry.attributes.normal,src=ra.array.slice();
+ const c=h.p,R=sc.R,st=scS*k,q=new THREE.Vector3(),n=new THREE.Vector3(),a=new THREE.Vector3();
+ for(let g=0;g<ed.groups.length;g++){
+  q.set(src[g*3],src[g*3+1],src[g*3+2]);const d=q.distanceTo(c);if(d>=R)continue;const x=1-d/R,w=x*x*(3-2*x);
+  if(scBrush==='raise'||scBrush==='dent'){n.set(0,0,0);for(const i of ed.groups[g])n.x+=na.getX(i),n.y+=na.getY(i),n.z+=na.getZ(i);if(n.lengthSq()<1e-12)continue;n.normalize();q.addScaledVector(n,(scBrush==='dent'?-1:1)*R*.07*st*w)}
+  else if(scBrush==='smooth'){const nb=sc.nb[g];if(!nb||!nb.size)continue;a.set(0,0,0);for(const u of nb)a.x+=src[u*3],a.y+=src[u*3+1],a.z+=src[u*3+2];a.divideScalar(nb.size);q.lerp(a,Math.min(1,.6*st*w))}
+  else if(scBrush==='flatten'){const dd=(q.x-c.x)*h.n.x+(q.y-c.y)*h.n.y+(q.z-c.z)*h.n.z;q.addScaledVector(h.n,-dd*Math.min(1,.5*st*w))}
+  else if(scBrush==='pinch'){q.lerp(c,Math.min(.5,.15*st*w))}
+  ra.setXYZ(g,q.x,q.y,q.z);for(const i of ed.groups[g])pa.setXYZ(i,q.x,q.y,q.z);
+ }
+ pa.needsUpdate=ra.needsUpdate=true;const geo=ed.m.geometry;geo.computeVertexNormals();geo.computeBoundingSphere();geo.computeBoundingBox();ed.pts.geometry.computeBoundingSphere();
+}
+vp.addEventListener('pointerdown',e=>{
+ if(!edit||!ed||!sculptOn||tDown||boxMode||sdrag||box||e.button>0)return;
+ if(tc.object&&tc.axis!==null)return;
+ const h=scHit(e);if(!h)return; // missed the part: orbit as usual
+ e.stopPropagation();e.preventDefault();orbit.enabled=false;
+ const bb=new THREE.Box3().setFromBufferAttribute(ed.pts.geometry.attributes.position);
+ sc={R:Math.max(1e-3,bb.getSize(new THREE.Vector3()).length()*scR),nb:scBrush==='smooth'?edAdj():null,x:e.clientX,y:e.clientY};scDab(h,1);
+},true);
+addEventListener('pointermove',e=>{if(!sc||!ed)return;const d=Math.hypot(e.clientX-sc.x,e.clientY-sc.y);if(d<3)return;sc.x=e.clientX;sc.y=e.clientY;const h=scHit(e);if(h)scDab(h,Math.min(1,d/12))});
+addEventListener('pointerup',()=>{if(!sc)return;sc=null;if(!tDown&&!boxMode)orbit.enabled=true;if(ed){storeVerts();commit()}});
+function setBrush(k){scBrush=k;if(!edit)enterEdit();if(!edit)return;sculptOn=true;if(ed)ed.pts.visible=false;renderProps();toast('Sculpt: '+SC_BR[k])}
+
+/* ---------- attach points: named markers games can find (muzzle, hand, eye...). Exported as attachPoints, not as a mesh ---------- */
+function attachGeo(){
+ const ni=g=>g.index?g.toNonIndexed():g,a=ni(new THREE.OctahedronGeometry(.05)),b=ni(new THREE.ConeGeometry(.022,.12,8).rotateX(Math.PI/2).translate(0,0,.11));
+ const p=[...a.attributes.position.array,...b.attributes.position.array].map(r4);a.dispose();b.dispose();return{p,i:null};
+}
+function addAttach(){
+ if(edit)exitEdit();
+ const s=cur(),o=newObj('box','Attach');Object.assign(o,{attach:true,custom:attachGeo(),color:'#ff3df5',smooth:false,rough:.4});
+ if(s)o.parent=isG(s)?s.id:(s.parent??null);
+ objs.push(o);const m=makeMesh(o);pnode(o).add(m);meshes.set(o.id,m);
+ m.parent.updateWorldMatrix(true,false);m.position.copy(m.parent.worldToLocal(orbit.target.clone()));syncFromMesh(o);
+ select(o.id);commit();toast('Attach point added — name it (e.g. Muzzle) and move it into place. The spike = forward.');
+}
+const ANAMES=['Muzzle','Hand','Grip','Eye','Scope','Shell eject','Mag','Head','Foot','Hit'];
+const attachUI=o=>`<h3 class="s">Attach point</h3><p class="mut">Games find this by its name and get its position and forward direction (the spike, +Z). It moves with its group and animations. Not exported as a shape.</p>
+ <div class="tools">${ANAMES.map(n=>`<button class="b" data-aname="${n}">${n}</button>`).join('')}</div>`;
+$('#right').addEventListener('click',e=>{const b=e.target.closest('[data-aname]');if(!b)return;const o=cur();if(o&&o.attach)rename(o,b.dataset.aname)});
+
+/* ---------- part library: save parts/groups and drop them into any project ---------- */
+const LIB={db:null,
+ open(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('no idb'));const r=indexedDB.open('nugget-modeler-lib',1);
+  r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('parts'))r.result.createObjectStore('parts',{keyPath:'id'})};
+  r.onsuccess=()=>{this.db=r.result;res(this.db)};r.onerror=()=>rej(r.error)})},
+ async st(mode){if(!this.db)await this.open();return this.db.transaction('parts',mode).objectStore('parts')},
+ wrap(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
+ async all(){return this.wrap((await this.st('readonly')).getAll())},async get(id){return this.wrap((await this.st('readonly')).get(id))},
+ async put(x){return this.wrap((await this.st('readwrite')).put(x))},async del(id){return this.wrap((await this.st('readwrite')).delete(id))}};
+async function libRender(){
+ const el=$('#libGrp');if(!el)return;let items;
+ try{items=await LIB.all()}catch(e){el.innerHTML='<small>My parts</small><span class="mut" style="font-size:12px">Library not available in this browser</span>';return}
+ items.sort((a,b)=>b.t-a.t);
+ el.innerHTML='<small>My parts</small>'+(items.map(it=>`<span class="libi"><button class="b" data-lib="${it.id}" title="Add ${esc(it.name)}">${esc(it.name)}</button><button class="b libx" data-libdel="${it.id}" aria-label="Remove ${esc(it.name)}">×</button></span>`).join('')||'<span class="mut" style="font-size:12px">Empty — select something, then Props → Save to library</span>');
+}
+async function libSave(){
+ if(edit)exitEdit();
+ const tops=[...msel].filter(id=>byId(id)&&!ancestors(byId(id)).some(a=>msel.has(a.id)));if(!tops.length)return toast('Select a part or group first');
+ const ids=new Set();tops.forEach(t=>{ids.add(t);descOf(t).forEach(d=>ids.add(d.id))});
+ const copies=objs.filter(o=>ids.has(o.id)).map(o=>JSON.parse(JSON.stringify(o)));copies.forEach(c=>{if(tops.includes(c.id))c.parent=null;c.lock=false});
+ const name=tops.length===1?byId(tops[0]).name:tops.length+' parts';
+ try{await LIB.put({id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,t:Date.now(),tops,objs:copies});await libRender();toast('Saved "'+name+'" to My parts (in the Add bar)')}
+ catch(e){toast('Could not save to the library (storage full?)')}
+}
+async function libInsert(id){
+ let it;try{it=await LIB.get(id)}catch(e){}if(!it)return toast('That library item is gone');
+ if(edit)exitEdit();
+ const idMap=new Map();it.objs.forEach(o=>idMap.set(o.id,nid++));
+ const add=it.objs.map(o=>{const c=JSON.parse(JSON.stringify(o));c.id=idMap.get(o.id);c.parent=c.parent!=null&&idMap.has(c.parent)?idMap.get(c.parent):null;
+  if(c.airTarget!=null)c.airTarget=idMap.get(c.airTarget)??c.airTarget;if(Array.isArray(c.airTargets))c.airTargets=c.airTargets.map(x=>idMap.get(x)??x);return c});
+ const tops=it.tops.map(t=>idMap.get(t)).filter(x=>x!=null),T=add.filter(c=>tops.includes(c.id));
+ const cx=T.reduce((s,c)=>s+c.pos[0],0)/(T.length||1),cz=T.reduce((s,c)=>s+c.pos[2],0)/(T.length||1),tg=orbit.target;
+ T.forEach(c=>{c.pos[0]=r4(c.pos[0]-cx+Math.round(tg.x*2)/2);c.pos[2]=r4(c.pos[2]-cz+Math.round(tg.z*2)/2)});
+ for(const c of add){if(tops.includes(c.id))c.name=uniqueName(c.name);objs.push(c)}
+ rebuildAll();T.forEach(c=>dropToFloor(c));msel=new Set(tops);sel=tops[tops.length-1];select(sel);commit();toast('Added '+it.name);
+}
+document.addEventListener('click',e=>{
+ const a=e.target.closest&&e.target.closest('[data-lib]');if(a){libInsert(a.dataset.lib);if(phone)closeSheets();return}
+ const d=e.target.closest&&e.target.closest('[data-libdel]');if(!d)return;
+ if(!d.dataset.armed){d.dataset.armed='1';d.textContent='Sure?';setTimeout(()=>{if(d.isConnected){delete d.dataset.armed;d.textContent='×'}},3000);return}
+ LIB.del(d.dataset.libdel).then(libRender).then(()=>toast('Removed from My parts')).catch(()=>toast('Could not remove it'));
+});
+libRender();
 
 /* ---------- views ---------- */
 function view(k){
@@ -1214,6 +1312,13 @@ function renderProps(){
   P.innerHTML=`<h3>Vertex edit</h3><p><b>${esc(o.name)}</b></p><p class="mut" id="vcount"></p>
   <label class="chk"><input type="checkbox" id="multi" ${multi?'checked':''}> Add to selection on each tap</label>
   <div class="tools"><button class="b" data-cmd="vall">Select all</button><button class="b" data-cmd="vnone">Deselect</button><button class="b" data-cmd="vcollapse">Collapse</button><button class="b" data-cmd="del">Delete</button><button class="b" data-cmd="overts">Pivot to picked</button></div>
+  <h3 class="s">Sculpt</h3>
+  <label class="chk"><input type="checkbox" id="sculptOn" ${sculptOn?'checked':''}> Sculpt: drag across the surface (hides the points)</label>
+  <div class="tools">${Object.entries(SC_BR).map(([k,n])=>`<button class="b ${sculptOn&&scBrush===k?'on':''}" data-cmd="scb_${k}">${n}</button>`).join('')}</div>
+  <label class="f"><span>Brush size</span><input type="range" id="scR" min="0.02" max="0.6" step="0.01" value="${scR}"></label>
+  <label class="f"><span>Brush strength</span><input type="range" id="scS" min="0.05" max="1" step="0.05" value="${scS}"></label>
+  <div class="tools"><button class="b" data-cmd="sh_subdiv">Add detail (Subdivide)</button></div>
+  <p class="mut">Sculpting needs lots of points — Subdivide a few times first. Smooth fixes lumps. Drag off the part to orbit.</p>
   <h3 class="s">Pull</h3>
   <label class="chk"><input type="checkbox" id="pullOn" ${pullOn?'checked':''}> Press a point and drag to push that area out or in</label>
   <label class="f"><span>Pull size</span><input type="range" id="pullR" min="0.05" max="1" step="0.01" value="${pullR}"></label>
@@ -1226,7 +1331,7 @@ function renderProps(){
  }
  if(msel.size>1){
   P.innerHTML=`<h3>${msel.size} selected</h3><p class="mut">Group them to move them together, or to keep them labelled as one thing.</p>
-  <div class="tools"><button class="b pri" data-cmd="group">Group (Ctrl+G)</button><button class="b" data-cmd="del">Delete all</button><button class="b" data-cmd="desel">Deselect</button></div>
+  <div class="tools"><button class="b" data-cmd="libsave">Save to library</button><button class="b pri" data-cmd="group">Group (Ctrl+G)</button><button class="b" data-cmd="del">Delete all</button><button class="b" data-cmd="desel">Deselect</button></div>
   <label class="f"><span>Colour all</span><input type="color" id="mCol" value="${(selParts()[0]||{}).color||'#ffffff'}"></label>${swatchUI((selParts()[0]||{}).color)}
   <label class="f"><span>Opacity all</span><input type="range" id="mOpa" min="0" max="1" step="0.01" value="${(selParts()[0]||{}).opacity??1}"></label>
   <label class="f"><span>Brightness all</span><span style="display:flex;gap:6px;align-items:center"><input type="range" id="mGlow" min="0" max="2" step="0.01" value="${(selParts()[0]||{}).glow??0}" style="flex:1"><input type="number" id="mGlowN" min="0" step="0.1" value="${(selParts()[0]||{}).glow??0}" style="width:72px" aria-label="Brightness number"></span></label>
@@ -1252,7 +1357,7 @@ function renderProps(){
   <h3 class="s">Pivot</h3>
   <div class="tools"><button class="b ${pivMode?'on':''}" data-cmd="pivot">${pivMode?'Done placing':'Place pivot'}</button><button class="b" data-cmd="ocenter">To centre</button><button class="b" data-cmd="obottom">To bottom</button><button class="b" data-cmd="oworld">To world 0,0,0</button></div>
   <h3 class="s">Tools</h3>
-  <div class="tools"><button class="b" data-cmd="selkids">Select parts</button><button class="b" data-cmd="ungroup">Ungroup</button><button class="b" data-cmd="floor">Drop to floor</button><button class="b" data-cmd="reset">Reset transform</button><button class="b" data-cmd="dup">Duplicate</button><button class="b" data-cmd="del">Delete</button></div>
+  <div class="tools"><button class="b" data-cmd="libsave">Save to library</button><button class="b" data-cmd="selkids">Select parts</button><button class="b" data-cmd="ungroup">Ungroup</button><button class="b" data-cmd="floor">Drop to floor</button><button class="b" data-cmd="reset">Reset transform</button><button class="b" data-cmd="dup">Duplicate</button><button class="b" data-cmd="del">Delete</button></div>
   ${arrayUI()}`;
   return;
  }
@@ -1264,7 +1369,7 @@ function renderProps(){
  <label class="f"><span>Name</span><input id="pName" value="${esc(o.name)}"></label>
  <label class="f"><span>In group</span>${parentSel(o,[o.id])}</label>
  ${tri('Position','pos',o.pos,0.1)}${tri('Rotation°','rot',o.rot,5)}${tri('Scale','scl',o.scl,0.1)}
- ${o.text?textUI(o):''}
+ ${o.attach?attachUI(o):''}${o.text?textUI(o):''}
  <h3 class="s">Material</h3>
  <label class="f"><span>Colour</span><input type="color" id="pCol" value="${o.color}"></label>${swatchUI(o.color)}
  <label class="f"><span>Roughness</span><input type="range" id="pRough" min="0" max="1" step="0.01" value="${o.rough}"></label>
@@ -1284,7 +1389,7 @@ function renderProps(){
  <h3 class="s">Copy as another shape</h3>
  <label class="f"><span>Shape</span>${shapeSel()}</label>
  <div class="tools"><button class="b" data-cmd="dupas">Copy as this shape</button><button class="b" data-cmd="swapas">Change to this shape</button></div>
- <div class="tools"><button class="b" data-cmd="edit">Edit vertices</button><button class="b" data-cmd="floor">Drop to floor</button><button class="b" data-cmd="reset">Reset transform</button><button class="b" data-cmd="apply">Apply transform</button></div>
+ <div class="tools"><button class="b" data-cmd="libsave">Save to library</button><button class="b" data-cmd="edit">Edit vertices</button><button class="b" data-cmd="floor">Drop to floor</button><button class="b" data-cmd="reset">Reset transform</button><button class="b" data-cmd="apply">Apply transform</button></div>
  <div class="tools"><button class="b" data-cmd="mx">Mirror X</button><button class="b" data-cmd="my">Mirror Y</button><button class="b" data-cmd="mz">Mirror Z</button></div>
  ${arrayUI()}
  <h3 class="s">Round corners</h3>
@@ -1347,6 +1452,9 @@ RP.addEventListener('input',e=>{
  if(t.id==='pullOn'){pullOn=t.checked;return}
  if(t.id==='pullR'){pullR=+t.value;return}
  if(t.id==='softR'){softR=Math.max(0,parseFloat(t.value)||0);return}
+ if(t.id==='sculptOn'){sculptOn=t.checked;if(ed)ed.pts.visible=!sculptOn;renderProps();return}
+ if(t.id==='scR'){scR=+t.value;return}
+ if(t.id==='scS'){scS=+t.value;return}
  if(t.dataset.arr){const k=t.dataset.arr,v=parseFloat(t.value);if(!isFinite(v))return;if(k==='n')arrN=Math.max(2,Math.min(500,Math.round(v)));else if(k[0]==='o')arrOff[+k[1]]=v;else arrRot[+k[1]]=v;return}
  if(!o)return;
  if(t.id==='mCol'){selParts().forEach(p=>{p.color=t.value;updMat(p)});return}
@@ -1360,7 +1468,7 @@ RP.addEventListener('input',e=>{
  else if(t.id==='pGlow'||t.id==='pGlowN'){const v=Math.max(0,parseFloat(t.value)||0);o.glow=v;updMat(o);if(t.id==='pGlow')$('#pGlowN').value=v;else $('#pGlow').value=Math.min(2,v)}
 });
 RP.addEventListener('change',e=>{
- const t=e.target,o=cur();if(!o||t.dataset.arr||['multi','noiseAmt','shAmt','shAx','softR','pullOn','pullR','roundR','asType'].includes(t.id))return;
+ const t=e.target,o=cur();if(!o||t.dataset.arr||['multi','noiseAmt','shAmt','shAx','softR','pullOn','pullR','roundR','asType','sculptOn','scR','scS'].includes(t.id))return;
  if(t.id==='pDesign'){selParts().forEach(p=>{if(t.value)p.design=t.value;else delete p.design;updMat(p)});commit();renderProps();toast(t.value?'Design: '+NDesign.LIST[t.value]:'Design removed');return}
  if(t.id==='pDScale'){const v=Math.max(.05,parseFloat(t.value)||1);selParts().forEach(p=>{p.dscale=v;updMat(p)});commit();return}
  const tk={pTs:'s',pTfont:'font',pTsize:'size',pTdepth:'depth',pTbevel:'bevel'}[t.id];
@@ -1413,7 +1521,8 @@ const CMD={
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
  sh_squash:()=>shapeOp('squash','Squash/Stretch'),sh_bulge:()=>shapeOp('bulge','Bulge'),sh_wave:()=>shapeOp('wave','Wave'),sh_shear:()=>shapeOp('shear','Shear'),sh_melt:()=>shapeOp('melt','Melt'),sh_ripple:()=>shapeOp('ripple','Ripple'),
  sh_cylinderize:()=>shapeOp('cylinderize','Cylinderize'),sh_blockify:()=>shapeOp('blockify','Blockify'),sh_cut:()=>shapeOp('cut','Cut flat'),sh_symmetrize:()=>shapeOp('symmetrize','Symmetrize'),sh_solidify:()=>shapeOp('solidify','Solidify'),sh_simplify:()=>shapeOp('simplify','Simplify'),
- sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,vgrow:selGrow,vlinked:selLinked,vinvert:selInvert,
+ sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,addattach:addAttach,libsave:libSave,
+ scb_raise:()=>setBrush('raise'),scb_dent:()=>setBrush('dent'),scb_smooth:()=>setBrush('smooth'),scb_flatten:()=>setBrush('flatten'),scb_pinch:()=>setBrush('pinch'),vgrow:selGrow,vlinked:selLinked,vinvert:selInvert,
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
  airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},
  palsave:palSave,eyedrop:eyeDrop,dupas:()=>dupAs(false),swapas:()=>dupAs(true),
@@ -1467,8 +1576,8 @@ const fname=()=>safe($('#fname').value)||'model';
 const f5=n=>+n.toFixed(5);
 function exportList(){
  const scope=document.querySelector('input[name=scope]:checked').value;
- if(scope==='sel'){const o=cur();if(!o)return[];return isG(o)?descOf(o.id).filter(k=>!isG(k)&&!k.air&&effVis(k)):(o.air?[]:[o])}
- return objs.filter(o=>!isG(o)&&!o.air&&effVis(o));
+ if(scope==='sel'){const o=cur();if(!o)return[];return isG(o)?descOf(o.id).filter(k=>!isG(k)&&!k.air&&!k.attach&&effVis(k)):(o.air||o.attach?[]:[o])}
+ return objs.filter(o=>!isG(o)&&!o.air&&!o.attach&&effVis(o));
 }
 function buildOBJ(){
  const list=exportList(),mtl=$('#wmtl').checked,L=['# Nugget Modeler OBJ export','# objects: '+list.length];
@@ -1515,7 +1624,7 @@ function animTargets(name){
 function buildAnimJSON(name,withShapes){
  const {tracked,inc}=animTargets(name);if(!tracked.length){toast('That animation has no keys yet');return null}
  if(withShapes){
-  const list=objs.filter(o=>inc.has(o.id)&&!isG(o)&&!o.air),gs=objs.filter(o=>inc.has(o.id)&&isG(o));
+  const list=objs.filter(o=>inc.has(o.id)&&!isG(o)&&!o.air&&!o.attach),gs=objs.filter(o=>inc.has(o.id)&&isG(o));
   return buildModelJSON(list,gs,name);
  }
  const x=exportAnims(new Set(tracked),name);
@@ -1579,7 +1688,8 @@ function buildModelJSON(listO,gsO,onlyAnim){
  });
  const out={format:'nugget-model',version:2,name:fname(),
   note:'positions are local to each part (pivot = 0,0,0). pivot/rotation/scale are relative to the parent group (parent = a group id), or to the world when parent is null. Build the groups first (they are listed parents-first), add each part to its group, then rotate a part or group to animate around its pivot.',
-  groups,parts,...exportAnims(new Set([...gs.map(g=>g.id),...list.map(o=>o.id)]),onlyAnim)};
+  groups,parts,attachPoints:objs.filter(o=>o.attach&&effVis(o)&&(scope!=='sel'||(o.parent!=null&&gset.has(o.parent)))).map(o=>{const x=xf(o);return{name:safe(o.name),bindName:bindName(o),label:o.name,...x,forward:new THREE.Vector3(0,0,1).applyEuler(new THREE.Euler(...x.rotationRad)).toArray().map(f5)}}),
+  ...exportAnims(new Set([...gs.map(g=>g.id),...list.map(o=>o.id)]),onlyAnim)};
  // keep it readable but compact: big number arrays stay on one line
  return JSON.stringify(out,(k,v)=>(k==='positions'||k==='indices'||k==='values'||k==='times')?JSON.stringify(v):v,2).replace(/"(\[[-\d.,e]*\])"/g,'$1');
 }
@@ -1597,8 +1707,9 @@ function loadModelJSON(d){
   const mt=p.material||{};if(mt.color)o.color=mt.color;if(mt.roughness!=null)o.rough=mt.roughness;if(mt.metalness!=null)o.metal=mt.metalness;if(mt.smooth!=null)o.smooth=mt.smooth;if(mt.opacity!=null)o.opacity=mt.opacity;if(mt.glow!=null)o.glow=mt.glow;if(mt.design){o.design=mt.design;o.dscale=mt.designScale??1}
   objs.push(o);const m=makeMesh(o);pnode(o).add(m);meshes.set(o.id,m);if(o.parent==null||lastId==null)lastId=o.id;
  }
+ for(const a of d.attachPoints||[]){const o=newObj('box',a.label||a.name||'Attach');Object.assign(o,{attach:true,custom:attachGeo(),color:'#ff3df5',smooth:false,parent:pid(a),pos:(a.pivot||[0,0,0]).slice(),rot:(a.rotation||[0,0,0]).slice(),scl:(a.scale||[1,1,1]).slice()});idMap.set(a.id,o.id);objs.push(o);const m=makeMesh(o);pnode(o).add(m);meshes.set(o.id,m)}
  for(const an of d.animations||[]){let nm=an.name||'Anim',i=2;while(anims[nm])nm=(an.name||'Anim')+' '+i++;
-  const tracks={};for(const tr of an.tracks||[]){const nid2=idMap.get(tr.targetId);if(nid2!=null)tracks[nid2]=(tr.keys||[]).map(k=>({t:k.t,p:k.pos,r:k.rot,s:k.scale}))}
+  const tracks={};for(const tr of an.tracks||[]){const nid2=idMap.get(tr.targetId);if(nid2!=null)tracks[nid2]=(tr.keys||[]).map(k=>({t:k.t,p:k.pos,r:k.rot,s:k.scale,...(k.ease?{e:k.ease}:{})}))}
   anims[nm]={len:an.length||2,loop:!!an.loop,smooth:!!an.smooth,tracks}}
  select(lastId);commit();focus();
 }
@@ -1769,7 +1880,7 @@ function applyCarves(){
  const airs=[];
  for(const o of objs){if(isG(o)||!o.air||!effVis(o))continue;const m=meshes.get(o.id);if(!m)continue;m.updateWorldMatrix(true,false);airs.push({o,m,b:new THREE.Box3().setFromObject(m)})}
  for(const o of objs){
-  if(isG(o)||o.air)continue;const m=meshes.get(o.id);if(!m)continue;
+  if(isG(o)||o.air||o.attach)continue;const m=meshes.get(o.id);if(!m)continue;
   m.updateWorldMatrix(true,false);
   const base=m.userData.base||m.geometry;if(!base.boundingBox)base.computeBoundingBox();
   const wb=base.boundingBox.clone().applyMatrix4(m.matrixWorld);
@@ -2022,24 +2133,50 @@ let animSpd=1,animOn=false,curAnim=null,animT=0,playing=false,lastTS=0,autoKey=t
 const curA=()=>curAnim&&anims[curAnim]||null;
 const bindName=o=>safe(o.name).replace(/[.\[\]\/:]/g,'_'); // three.js can't bind names with dots
 function keyOf(n){return{p:n.position.toArray().map(r4),r:[n.rotation.x,n.rotation.y,n.rotation.z].map(v=>r4(v*R2D)),s:n.scale.toArray().map(r4)}}
+const EASE={linear:f=>f,smooth:f=>f*f*(3-2*f),in:f=>f*f*f,out:f=>1-Math.pow(1-f,3),inout:f=>f<.5?4*f*f*f:1-Math.pow(-2*f+2,3)/2,
+ back:f=>{const c=1.70158;return 1+(c+1)*Math.pow(f-1,3)+c*Math.pow(f-1,2)},
+ bounce:f=>{const n=7.5625,d=2.75;if(f<1/d)return n*f*f;if(f<2/d)return n*(f-=1.5/d)*f+.75;if(f<2.5/d)return n*(f-=2.25/d)*f+.9375;return n*(f-=2.625/d)*f+.984375},
+ elastic:f=>f<=0||f>=1?f:Math.pow(2,-10*f)*Math.sin((f*10-.75)*2*Math.PI/3)+1,step:f=>f<1?0:1};
+const EASE_N={'':'Auto (anim setting)',linear:'Linear',smooth:'Smooth',in:'Slow start',out:'Slow end',inout:'Slow both',back:'Overshoot',bounce:'Bounce',elastic:'Elastic',step:'Snap (no blend)'};
 function sample(K,t,smooth){
  let i=0;while(i<K.length-1&&K[i+1].t<=t)i++;
  const a=K[i],b=K[Math.min(i+1,K.length-1)];
- let f=(b===a||t<=a.t)?0:Math.min(1,(t-a.t)/((b.t-a.t)||1));if(smooth)f=f*f*(3-2*f);
+ let f=(b===a||t<=a.t)?0:Math.min(1,(t-a.t)/((b.t-a.t)||1));if(b.e&&EASE[b.e])f=EASE[b.e](f);else if(smooth)f=f*f*(3-2*f);
  const q=r=>new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0]*D2R,r[1]*D2R,r[2]*D2R));
  return{p:new THREE.Vector3(...a.p).lerp(new THREE.Vector3(...b.p),f),q:q(a.r).slerp(q(b.r),f),s:new THREE.Vector3(...a.s).lerp(new THREE.Vector3(...b.s),f)};
 }
-function applyPose(){
+function poseAt(t){
  const a=curA();
  for(const o of objs){const n=N(o.id);if(!n)continue;const K=a&&a.tracks[o.id];
-  if(K&&K.length){const x=sample(K,animT,a.smooth);n.position.copy(x.p);n.quaternion.copy(x.q);n.scale.copy(x.s)}else applyT(o,n)}
- if(helper)helper.update();
+  if(K&&K.length){const x=sample(K,t,a.smooth);n.position.copy(x.p);n.quaternion.copy(x.q);n.scale.copy(x.s)}else applyT(o,n)}
 }
+function applyPose(){poseAt(animT);if(helper)helper.update();drawGhosts()}
+/* onion skin: see-through copies at the previous (blue) and next (orange) key */
+let onion=false,ghosts=[];
+const GHM=[new THREE.MeshBasicMaterial({color:0x4aa3ff,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide}),new THREE.MeshBasicMaterial({color:0xff8a3d,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide})];
+function clearGhosts(){ghosts.forEach(g=>scene.remove(g));ghosts=[]}
+function drawGhosts(){
+ clearGhosts();const a=curA();if(!onion||!animOn||!a||playing)return;
+ const T=keyTimes(false),prev=[...T].reverse().find(x=>x<animT-.004),next=T.find(x=>x>animT+.004);
+ [[prev,0],[next,1]].forEach(([t,k])=>{if(t==null)return;poseAt(t);scene.updateMatrixWorld(true);
+  for(const [id,m] of meshes){const o=byId(id);if(!o||!m.visible||o.air||o.attach)continue;const g=new THREE.Mesh(m.geometry,GHM[k]);g.matrixAutoUpdate=false;g.matrix.copy(m.matrixWorld);g.renderOrder=-1;scene.add(g);ghosts.push(g)}});
+ poseAt(animT);scene.updateMatrixWorld(true);
+}
+/* per-key easing, copy/paste pose, reverse and duplicate animations */
+function keysHere(){const a=curA();if(!a)return[];const out=[];for(const id of msel){const k=(a.tracks[id]||[]).find(x=>Math.abs(x.t-animT)<.005);if(k)out.push(k)}return out}
+function updEase(){const s=$('#aEase');if(!s)return;const K=keysHere();s.disabled=!K.length;s.value=K.length?(K[0].e||''):'';s.title=K.length?'Easing into this key':'Select a part that has a key here'}
+let poseClip=null;
+function copyPose(){const ids=[...msel].flatMap(id=>[id,...descOf(id).map(d=>d.id)]).filter(id=>N(id));if(!ids.length)return toast('Select what to copy');poseClip={};for(const id of ids)poseClip[id]=keyOf(N(id));toast('Pose copied ('+ids.length+')')}
+function pastePose(){if(!poseClip)return toast('Copy a pose first');const ids=Object.keys(poseClip).map(Number).filter(id=>N(id));
+ for(const id of ids){const n=N(id),k=poseClip[id];n.position.fromArray(k.p);n.rotation.set(k.r[0]*D2R,k.r[1]*D2R,k.r[2]*D2R);n.scale.fromArray(k.s)}
+ addKey(ids);applyPose();toast('Pose pasted at '+animT.toFixed(2)+'s')}
+function reverseAnim(){const a=curA();if(!a)return;for(const K of Object.values(a.tracks)){K.forEach(k=>k.t=r4(a.len-k.t));K.sort((x,y)=>x.t-y.t)}commit();applyPose();renderAnimUI();toast('Animation reversed')}
+function dupAnim(){const a=curA();if(!a)return;let n=curAnim+' copy',i=2;while(anims[n])n=curAnim+' copy '+i++;anims[n]=JSON.parse(JSON.stringify(a));curAnim=n;commit();renderAnimUI();applyPose();toast('Duplicated as '+n)}
 function restPose(){for(const o of objs){const n=N(o.id);if(n)applyT(o,n)}}
 function addKey(ids){
  const a=curA();if(!a)return toast('Make an animation first');
  ids=ids.filter(id=>N(id));if(!ids.length)return toast('Select a part or group to key');
- for(const id of ids){const T=a.tracks[id]||(a.tracks[id]=[]),k={t:r4(animT),...keyOf(N(id))},j=T.findIndex(x=>Math.abs(x.t-k.t)<.005);if(j>=0)T[j]=k;else{T.push(k);T.sort((x,y)=>x.t-y.t)}}
+ for(const id of ids){const T=a.tracks[id]||(a.tracks[id]=[]),k={t:r4(animT),...keyOf(N(id))},j=T.findIndex(x=>Math.abs(x.t-k.t)<.005);if(j>=0){if(T[j].e)k.e=T[j].e;T[j]=k}else{T.push(k);T.sort((x,y)=>x.t-y.t)}}
  commit();renderKeys();updTime();toast(`Key at ${animT.toFixed(2)}s`);
 }
 function delKey(){
@@ -2052,7 +2189,7 @@ function renderKeys(){const a=curA(),el=$('#aKeys');if(!a){el.innerHTML='';retur
  const mine=new Set(msel.size?keyTimes(true):[]),all=keyTimes(false);
  el.innerHTML=all.map(t=>`<i style="left:${Math.min(100,t/a.len*100)}%;${msel.size&&!mine.has(t)?'opacity:.3':''}"></i>`).join('');
  const n=Object.values(a.tracks).reduce((x,K)=>x+K.length,0);$('#aTime').title=n+' keys in '+curAnim}
-function updTime(){const a=curA();$('#aT').value=animT;const n=a?Object.values(a.tracks).reduce((x,K)=>x+K.length,0):0;$('#aTime').textContent=animT.toFixed(2)+'s'+(a?' / '+a.len.toFixed(2)+'s · '+n+' key'+(n===1?'':'s'):'')}
+function updTime(){updEase();const a=curA();$('#aT').value=animT;const n=a?Object.values(a.tracks).reduce((x,K)=>x+K.length,0):0;$('#aTime').textContent=animT.toFixed(2)+'s'+(a?' / '+a.len.toFixed(2)+'s · '+n+' key'+(n===1?'':'s'):'')}
 function renderAnimUI(){
  const names=Object.keys(anims);if(curAnim&&!anims[curAnim])curAnim=null;if(!curAnim&&names.length)curAnim=names[0];
  $('#aSel').innerHTML=names.map(n=>`<option ${n===curAnim?'selected':''}>${esc(n)}</option>`).join('')||'<option>(no animations)</option>';
@@ -2070,24 +2207,26 @@ function toggleAnim(){
  if(edit)exitEdit(true);pivMode=false;
  animOn=!animOn;$('#anim').hidden=!animOn;
  if(animOn){if(!Object.keys(anims).length){anims.Idle={len:2,loop:true,smooth:true,tracks:{}};commit()}animT=0;playing=false;renderAnimUI();applyPose();toast('Animate: pose things, press Key (K). Auto key saves a key when you let go.')}
- else{playing=false;restPose()}
+ else{playing=false;clearGhosts();restPose()}
  select(sel);btns();hint();
 }
 function newAnim(){let i=Object.keys(anims).length+1,n='Anim '+i;while(anims[n])n='Anim '+ ++i;anims[n]={len:2,loop:true,smooth:true,tracks:{}};curAnim=n;animT=0;commit();renderAnimUI();applyPose();setTimeout(()=>{$('#aName').focus();$('#aName').select()},30)}
 function deleteAnim(){if(!curAnim)return;const b=$('[data-cmd=adel]');if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Tap again';setTimeout(()=>{delete b.dataset.armed;b.textContent='Delete anim'},3000);return}
  delete b.dataset.armed;b.textContent='Delete anim';delete anims[curAnim];curAnim=null;animT=0;commit();renderAnimUI();applyPose();toast('Animation deleted')}
 function jumpKey(dir){const T=keyTimes(true);if(!T.length)return toast('No keys yet');let t=dir>0?T.find(x=>x>animT+.004):[...T].reverse().find(x=>x<animT-.004);if(t==null)t=dir>0?T[0]:T[T.length-1];animT=t;playing=false;applyPose();renderAnimUI()}
-Object.assign(CMD,{animate:toggleAnim,anew:newAnim,adel:deleteAnim,aplay:togglePlay,akey:()=>addKey([...msel]),aunkey:delKey,aprev:()=>jumpKey(-1),anext:()=>jumpKey(1)});
+Object.assign(CMD,{acopy:copyPose,apaste:pastePose,arev:reverseAnim,adup:dupAnim,animate:toggleAnim,anew:newAnim,adel:deleteAnim,aplay:togglePlay,akey:()=>addKey([...msel]),aunkey:delKey,aprev:()=>jumpKey(-1),anext:()=>jumpKey(1)});
 $('#anim').addEventListener('input',e=>{
  const t=e.target,a=curA();
  if(t.id==='aT'){animT=+t.value;playing=false;$('#aPlayBtn').textContent='Play';applyPose();updTime()}
  else if(t.id==='aAuto')autoKey=t.checked;
+ else if(t.id==='aOnion'){onion=t.checked;applyPose();toast(onion?'Onion skin: blue = previous key, orange = next key':'Onion skin off')}
  else if(t.id==='aSpd'){animSpd=+t.value;$('#aSpdV').textContent=(Math.round(animSpd*100)/100)+'×'}
 });
 $('#anim').addEventListener('change',e=>{
  const t=e.target,a=curA();
  if(t.id==='aSel'){curAnim=t.value;animT=0;playing=false;renderAnimUI();applyPose();return}
  if(!a)return;
+ if(t.id==='aEase'){const K=keysHere();if(!K.length)return toast('Select a part that has a key here');K.forEach(k=>{if(t.value)k.e=t.value;else delete k.e});commit();applyPose();toast('Easing: '+EASE_N[t.value]);return}
  if(t.id==='aName'){const v=t.value.trim();if(v&&v!==curAnim&&!anims[v]){anims[v]=a;delete anims[curAnim];curAnim=v;commit()}renderAnimUI();return}
  if(t.id==='aLen'){a.len=Math.max(.1,parseFloat(t.value)||a.len);animT=Math.min(animT,a.len)}
  else if(t.id==='aLoop')a.loop=t.checked;else if(t.id==='aSmooth')a.smooth=t.checked;else return;
@@ -2101,7 +2240,7 @@ function exportAnims(ids,only){
  for(const [name,a] of Object.entries(anims)){
   if(only&&name!==only)continue;
   const tr=Object.entries(a.tracks).filter(([id,K])=>ids.has(+id)&&K.length&&byId(+id));if(!tr.length)continue;
-  animations.push({name,length:a.len,loop:!!a.loop,smooth:!!a.smooth,tracks:tr.map(([id,K])=>({targetId:+id,target:bindName(byId(+id)),keys:K.map(k=>({t:k.t,pos:k.p,rot:k.r,rotRad:k.r.map(d=>f5(d*D2R)),scale:k.s}))}))});
+  animations.push({name,length:a.len,loop:!!a.loop,smooth:!!a.smooth,tracks:tr.map(([id,K])=>({targetId:+id,target:bindName(byId(+id)),keys:K.map(k=>({t:k.t,pos:k.p,rot:k.r,rotRad:k.r.map(d=>f5(d*D2R)),scale:k.s,...(k.e?{ease:k.e}:{})}))}))});
   const n=Math.max(2,Math.round(a.len*30)+1),times=Array.from({length:n},(_,i)=>f5(Math.min(a.len,i/30))),ct=[];
   for(const [id,K] of tr){const P=[],Q=[],S=[];for(const t of times){const x=sample(K,t,a.smooth);P.push(...x.p.toArray().map(f5));Q.push(...x.q.toArray().map(f5));S.push(...x.s.toArray().map(f5))}
    const b=bindName(byId(+id));ct.push({name:b+'.position',type:'vector',times,values:P},{name:b+'.quaternion',type:'quaternion',times,values:Q},{name:b+'.scale',type:'vector',times,values:S})}

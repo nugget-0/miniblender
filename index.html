@@ -145,6 +145,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 <div id="stuffP" hidden><div class="sp-in" role="dialog" aria-label="Stuffs">
  <div class="sp-h"><b>Stuffs</b><button class="b" data-cmd="stuffs" aria-label="Close">✕</button></div>
  <small>Flowers (whole, grouped)</small><div class="sp-g"><button class="b" data-cmd="frose">🌹 Rose</button><button class="b" data-cmd="ftulip">🌷 Tulip</button><button class="b" data-cmd="fdaisy">🌼 Flower</button></div>
+ <small>Weapons</small><div class="sp-g"><button class="b" data-cmd="kbow">🏹 Bow + arrow</button><button class="b" data-cmd="karrow">Arrow</button><button class="b" data-add="limb">Bow limb</button><button class="b" data-add="fletch">Fletching</button><button class="b" data-add="arrowhead">Arrowhead</button><button class="b" data-add="rod">Rod</button></div>
  <small>Flower parts</small><div class="sp-g"><button class="b" data-add="rose">Rose bloom</button><button class="b" data-add="tulip">Tulip bloom</button><button class="b" data-add="daisy">Flower petals</button><button class="b" data-add="petal">Petal</button><button class="b" data-add="leaf">Leaf</button><button class="b" data-add="stem">Stem</button></div>
 </div></div>
 <header>
@@ -354,7 +355,26 @@ function bloom(r,n,open,seg,o={}){
   g.applyMatrix4(M4().makeRotationY(ang).multiply(M4().makeTranslation(0,0,rad)).multiply(M4().makeRotationX(tilt)));out.push(g)}
  return mergeGeos(out);
 }
+/* bow limb: a tapered flat band that curves back toward the archer (+Z), tips can flick forward (recurve) */
+function limbPt(p,u){const L=Math.max(.05,p.len),rc=Math.max(0,(u-.72)/.28);return new THREE.Vector3(0,u*L,p.curve*L*u*u-p.recurve*L*.35*rc*rc)}
+function limbGeo(p){
+ const n=Math.max(4,Math.round(p.seg)),P=[],I=[];
+ for(let i=0;i<=n;i++){const u=i/n,c=limbPt(p,u),d=limbPt(p,Math.min(1,u+.01)).sub(limbPt(p,Math.max(0,u-.01))).normalize(),N=new THREE.Vector3(0,-d.z,d.y).normalize(),w=p.w*(1-.55*u)/2,t=p.t*(1-.45*u)/2;
+  for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]])P.push(c.x+a*w,c.y+N.y*b*t,c.z+N.z*b*t)}
+ for(let i=0;i<n;i++)for(let k=0;k<4;k++){const a=i*4+k,b=i*4+(k+1)%4,c=a+4,d=b+4;I.push(a,b,d,a,d,c)}
+ const e=n*4;I.push(0,2,1,0,3,2,e,e+1,e+2,e,e+2,e+3);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();return g;
+}
+function fletchGeo(p){ // feathers around the Z axis, trailing edge at z=0, leading edge toward -Z
+ const out=[],n=Math.max(1,Math.round(p.count));
+ for(let i=0;i<n;i++){const g=new THREE.BufferGeometry(),L=p.len,H=p.h;g.setAttribute('position',new THREE.Float32BufferAttribute([0,p.r,0, 0,p.r+H,0, 0,p.r+H*.55,-L, 0,p.r,-L*1.05],3));g.setIndex([0,1,2,0,2,3]);g.rotateZ(i/n*Math.PI*2);out.push(g)}
+ return mergeGeos(out);
+}
 const PRIM={
+ limb:{n:'Bow limb',col:'#3b2416',sm:true,p:{len:.6,w:.055,t:.025,curve:.22,recurve:.12,seg:14},g:limbGeo},
+ rod:{n:'Rod',col:'#c9a66b',sm:true,p:{len:.75,r:.006,seg:8},g:p=>new THREE.CylinderGeometry(p.r,p.r,Math.max(.01,p.len),Math.max(3,Math.round(p.seg)))},
+ arrowhead:{n:'Arrowhead',col:'#8e959c',p:{len:.07,r:.016,seg:4},g:p=>new THREE.ConeGeometry(p.r,p.len,Math.max(3,Math.round(p.seg)))},
+ fletch:{n:'Fletching',col:'#c0182a',sm:true,p:{len:.1,h:.022,r:.006,count:3},g:fletchGeo},
  rose:{n:'Rose',col:'#b3121f',sm:true,p:{r:.5,petals:26,open:.65,tall:1.6,seg:8},g:p=>{const g=bloom(p.r,p.petals,Math.max(0,Math.min(1,p.open)),p.seg);g.scale(1,Math.max(.2,p.tall??1.6),1);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g}},
  tulip:{n:'Tulip',col:'#e8455a',sm:true,p:{r:.45,petals:6,open:.15,seg:8},g:p=>bloom(p.r,p.petals,Math.max(0,Math.min(1,p.open)),p.seg,{cup:.9,curl:.05,wid:.8,even:true,flat:false})},
  daisy:{n:'Flower',col:'#f4f1ea',sm:true,p:{r:.5,petals:12,open:.85,seg:6},g:p=>bloom(p.r,p.petals,Math.max(0,Math.min(1,p.open)),p.seg,{flat:true,even:true,shape:'daisy',wid:.28,cup:.25,curl:.06})},
@@ -704,6 +724,29 @@ function addFlower(kind){
  part('leaf','Leaf',[0,H*.35,0],[20,30,0],{len:kind==='tulip'?.8:.5,w:kind==='tulip'?.16:.2});
  part('leaf','Leaf',[0,H*.55,0],[25,210,0],{len:kind==='tulip'?.7:.45,w:kind==='tulip'?.15:.18});
  rebuildAll();msel=new Set([g.id]);sel=g.id;select(g.id);commit();toast('Added a '+g.name.toLowerCase()+' — open the group to tweak petals, leaves and colours');
+}
+/* bow + arrow kits (grouped so every piece can be recoloured or tweaked) */
+function addArrowTo(gid,z0,x,y,name){ // arrow pointing -Z, nock at z0
+ const L=.75,mk=(type,nm,pos,rot,params,col)=>{const o=newObj(type,nm);Object.assign(o,{parent:gid,pos,rot:rot||[0,0,0],color:col||PRIM[type].col,rough:.55,metal:type==='arrowhead'?.6:0,smooth:!!PRIM[type].sm});Object.assign(o.params,params||{});objs.push(o);return o};
+ mk('rod','Shaft',[x,y,z0-L/2],[90,0,0],{len:L});
+ mk('arrowhead','Arrowhead',[x,y,z0-L-.03],[-90,0,0]);
+ mk('fletch','Fletching',[x,y,z0-.03],[0,0,0]);
+}
+function addBow(withBow){
+ if(edit)exitEdit();
+ const t=orbit.target,g={id:nid++,name:uniqueName(withBow?'Bow':'Arrow'),kind:'group',vis:true,lock:false,open:true,parent:null,pos:[r4(Math.round(t.x*2)/2),withBow?.85:.05,r4(Math.round(t.z*2)/2)],rot:[0,0,0],scl:[1,1,1]};
+ objs.push(g);
+ if(withBow){
+  const lp={...PRIM.limb.p},tip=limbPt(lp,1),RH=.17,mk=(type,nm,pos,rot,params,col,extra)=>{const o=newObj(type,nm);Object.assign(o,{parent:g.id,pos,rot:rot||[0,0,0],color:col||PRIM[type]?.col||'#ffffff',rough:.6,metal:0,smooth:!!PRIM[type]?.sm},extra||{});Object.assign(o.params,params||{});objs.push(o);return o};
+  mk('box','Grip',[0,0,0],[0,0,0],{w:.07,h:RH*2,d:.09},'#5a3a22',{design:'wood',dscale:.3});
+  mk('box','Grip wrap',[0,0,.002],[0,0,0],{w:.075,h:.12,d:.095},'#7a1020');
+  mk('limb','Upper limb',[0,RH-.01,0],[0,0,0],{},null);
+  mk('limb','Lower limb',[0,-RH+.01,0],[0,0,180],{},null);
+  mk('rod','String',[0,0,tip.z],[0,0,0],{len:2*(RH-.01+tip.y),r:.0025,seg:6},'#e8e4dc');
+  addArrowTo(g.id,tip.z+.01,.045,0);
+ }else addArrowTo(g.id,.375,0,0);
+ rebuildAll();msel=new Set([g.id]);sel=g.id;select(g.id);commit();
+ toast(withBow?'Added a bow and arrow — tweak the limbs (curve, recurve, length) in their Props':'Added an arrow');
 }
 function dup(){
  if(!cur())return;if(edit)exitEdit();
@@ -1637,7 +1680,7 @@ const CMD={
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
  sh_squash:()=>shapeOp('squash','Squash/Stretch'),sh_bulge:()=>shapeOp('bulge','Bulge'),sh_wave:()=>shapeOp('wave','Wave'),sh_shear:()=>shapeOp('shear','Shear'),sh_melt:()=>shapeOp('melt','Melt'),sh_ripple:()=>shapeOp('ripple','Ripple'),
  sh_cylinderize:()=>shapeOp('cylinderize','Cylinderize'),sh_blockify:()=>shapeOp('blockify','Blockify'),sh_cut:()=>shapeOp('cut','Cut flat'),sh_symmetrize:()=>shapeOp('symmetrize','Symmetrize'),sh_solidify:()=>shapeOp('solidify','Solidify'),sh_simplify:()=>shapeOp('simplify','Simplify'),
- sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,frose:()=>addFlower('rose'),ftulip:()=>addFlower('tulip'),fdaisy:()=>addFlower('daisy'),stuffs:()=>{const p=$('#stuffP');p.hidden=!p.hidden},deep:toggleDeep,bgreset:()=>{setBg('');toast('Background reset')},addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
+ sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,kbow:()=>addBow(true),karrow:()=>addBow(false),frose:()=>addFlower('rose'),ftulip:()=>addFlower('tulip'),fdaisy:()=>addFlower('daisy'),stuffs:()=>{const p=$('#stuffP');p.hidden=!p.hidden},deep:toggleDeep,bgreset:()=>{setBg('');toast('Background reset')},addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
  scb_raise:()=>setBrush('raise'),scb_dent:()=>setBrush('dent'),scb_smooth:()=>setBrush('smooth'),scb_flatten:()=>setBrush('flatten'),scb_pinch:()=>setBrush('pinch'),vgrow:selGrow,vlinked:selLinked,vinvert:selInvert,
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
  airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},

@@ -146,6 +146,14 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 .fxr{display:grid;grid-template-columns:88px 1fr 38px;align-items:center;gap:6px;font-size:12px;margin:3px 0}.fxr input[type=range]{width:100%}.fxr span{text-align:right;opacity:.75}
 #aKeys i.cam{background:#4fd1ff;border-radius:50%;transform:none}#aKeys i.fxk{background:#c77dff;transform:none;border-radius:1px;top:0}
 #cViewBtn.on{background:#1e6b8a;border-color:#4fd1ff}#cRecBtn.on{background:#a01818;border-color:#ff5a5a}
+#tut{position:absolute;left:8px;top:44px;width:min(340px,calc(100% - 16px));z-index:5;background:#fffaf0;color:#2a2116;border:3px solid #ffb547;border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:15px;line-height:1.45}
+#tut[hidden]{display:none}#tut .b{color:#2a2116;background:#fff;border-color:#e6cf9e}#tut .b.pri{background:#ffb547;border-color:#ffb547;font-weight:700}#tut .b:disabled{opacity:.45}
+#tut .th{display:flex;align-items:center;gap:6px}#tutDots{flex:1;display:flex;gap:4px}#tutDots i{width:10px;height:10px;border-radius:50%;background:#ecd9b2}#tutDots i.on{background:#ffb547}#tutDots i.done{background:#5cc46b}
+#tut h3{margin:6px 0 4px;font-size:20px}#tut .big{font-size:38px;line-height:1}#tut ol{margin:6px 0;padding-left:22px}#tut li{margin:3px 0}
+#tut .ok{background:#e3f7e6;border:2px solid #5cc46b;border-radius:10px;padding:6px 10px;margin-top:8px;font-weight:700;color:#1e6b2a}
+#tut .wait{background:#fff3d6;border-radius:10px;padding:6px 10px;margin-top:8px;color:#7a5a12}
+#tut .tb{display:flex;gap:6px;justify-content:flex-end;margin-top:10px}#tut.min #tutBody,#tut.min .tb{display:none}
+#tut kbd{background:#fff;border:1px solid #d8c49a;border-radius:4px;padding:0 4px;font-size:12px}
 </style>
 </head>
 <body>
@@ -176,7 +184,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
   <button class="b" data-cmd="vpersp">3D</button><button class="b" data-cmd="vtop">Top</button><button class="b" data-cmd="vfront">Front</button><button class="b" data-cmd="vright">Side</button><button class="b" data-cmd="focus">Focus<kbd>F</kbd></button><label class="b" title="Background colour" style="display:inline-flex;align-items:center;gap:6px">BG <input type="color" id="bgCol" value="#2b2d33" style="width:26px;height:20px;padding:0;border:0;background:none;cursor:pointer"></label><button class="b" data-cmd="bgreset" title="Default background">BG reset</button><button class="b on" data-cmd="grid">Grid</button><button class="b on" data-cmd="axes">Axes</button><button class="b on" data-cmd="pivdot">Pivot dot</button><button class="b on" data-cmd="airshow">Air</button><button class="b" data-cmd="wireall">Wire</button><button class="b" data-cmd="phone">Phone mode</button><button class="b" data-cmd="glowfx">Glow</button>
  </div>
  <div class="grp"><small>File</small>
-  <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Send to device</button><button class="b pri" data-cmd="expjson">Export JSON</button><button class="b" data-cmd="export">Export…</button><button class="b" data-cmd="import">Import OBJ</button><button class="b" data-cmd="save">Save project</button><button class="b" data-cmd="open">Open project</button><button class="b" data-cmd="new">New project</button>
+  <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Send to device</button><button class="b pri" data-cmd="expjson">Export JSON</button><button class="b" data-cmd="export">Export…</button><button class="b" data-cmd="import">Import OBJ</button><button class="b" data-cmd="save">Save project</button><button class="b" data-cmd="open">Open project</button><button class="b" data-cmd="new">New project</button><button class="b pri" data-cmd="learn">🎓 Learn 3D</button>
  </div>
 </header>
 
@@ -192,6 +200,9 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 </aside>
 
 <main id="vp"><div id="hint">Object mode</div>
+<div id="tut" hidden role="dialog" aria-label="Lesson"><div class="th"><span id="tutDots"></span><button class="b" data-cmd="tutmin" id="tutMinB" aria-label="Make smaller">–</button><button class="b" data-cmd="tutclose" aria-label="Close lesson">✕</button></div>
+ <div id="tutBody"></div>
+ <div class="tb"><button class="b" data-cmd="tutback">◀ Back</button><button class="b" data-cmd="tutskip">Skip</button><button class="b pri" data-cmd="tutnext" id="tutNext">Next ▶</button></div></div>
 <div id="fxOv" hidden><i class="fx-tint"></i><i class="fx-vig"></i><i class="fx-fade"></i><i class="fx-flash"></i><i class="fx-bar fx-top"></i><i class="fx-bar fx-bot"></i></div>
 <div id="fxP" hidden><div class="fxh"><b>Screen effects</b><span class="mut" id="fxAt"></span><button class="b" data-cmd="fxclose" aria-label="Close">✕</button></div>
  <div id="fxRows"></div>
@@ -2519,6 +2530,38 @@ function recStart(){
 function recStop(){if(!rec)return;const a=curA();if(a)a.loop=rec.wasLoop;try{rec.mr.stop()}catch(e){}rec=null;playing=false;$('#aPlayBtn').textContent='Play';$('#cRecBtn').classList.remove('on');$('#cRecBtn').textContent='⏺ Record video'}
 setInterval(()=>{if(rec&&!playing)recStop()},100);
 Object.assign(CMD,{cview:()=>setCamView(!camView),ckey:camKey,cdel:camDel,crec:recStart,fxopen:()=>{const p=$('#fxP');p.hidden=!p.hidden;if(!p.hidden)fxUI()},fxclose:()=>{$('#fxP').hidden=true},fxdel:fxDel});
+
+/* ================= 🎓 Learn 3D: a guided "build a snowman" lesson that checks each step ================= */
+const TUT={on:false,i:0,base:new Set(),cam0:null,done:[]};
+const tNew=()=>objs.filter(o=>!TUT.base.has(o.id)&&!isG(o));
+const tBalls=()=>tNew().filter(o=>o.type==='sphere');
+const tCol=o=>new THREE.Color(o.color);
+const P_=()=>phone; // phone = the small-screen layout
+const tSay=(pc,ph)=>P_()?ph:pc;
+const TSTEPS=[
+ {e:'👋',h:'Hi! Let\'s make a snowman',b:()=>`<p>We'll build a snowman out of balls, one small step at a time. ⛄</p><p>Each step tells you what to tap. When you do it right, a <b style="color:#1e6b2a">green tick ✅</b> shows up and you can press <b>Next</b>.</p><p>Made a mistake? Press <b>Undo</b> (${tSay('<kbd>Ctrl</kbd>+<kbd>Z</kbd>','in Menu')}). Nothing can break!</p>`},
+ {e:'👀',h:'Look around',b:()=>`<ol><li>${tSay('Click and drag on the empty space','Put one finger on the empty space and slide it')} — the world spins!</li><li>${tSay('Scroll the mouse wheel','Pinch with two fingers')} to zoom in and out.</li></ol>`,start:()=>{TUT.cam0=camera.position.clone()},ok:()=>TUT.cam0&&camera.position.distanceTo(TUT.cam0)>.6,good:'You can look around! 🎉'},
+ {e:'⚪',h:'Add a ball',b:()=>`<ol><li>${tSay('Look at the top bar, next to the word <b>Add</b>','Tap <b>Menu</b> at the bottom')}.</li><li>Tap <b>Sphere</b>.</li></ol><p>A white ball pops in. That's the bottom of the snowman!</p>`,ok:()=>tBalls().length>=1,good:'A ball! ⚪'},
+ {e:'🔎',h:'Make it bigger',b:()=>`<ol><li>Tap the ball so it's picked (it gets an outline).</li><li>Tap <b>Scale</b>${tSay(' in the top bar (or press <kbd>R</kbd>)',' at the bottom')}.</li><li>Grab the <b>white box in the middle</b> and drag it outward.</li></ol><p>Make it nice and big — this is the snowman's tummy.</p>`,ok:()=>tBalls().some(o=>Math.max(...o.scl)>1.25),good:'Big ball! 💪'},
+ {e:'⬆️',h:'Stack a second ball',b:()=>`<ol><li>Add another <b>Sphere</b> (same as before).</li><li>Tap <b>Move</b>${tSay(' (or <kbd>W</kbd>)','')}.</li><li>Grab the <b style="color:#2ca02c">green arrow</b> (it points up) and drag it up, so the new ball sits <b>on top</b> of the big one.</li></ol><p>Tip: spin the world to check it's not floating behind!</p>`,ok:()=>{const b=tBalls();if(b.length<2)return false;const y=b.map(o=>o.pos[1]).sort((a,c)=>a-c);return y[y.length-1]-y[0]>.5},good:'Two balls stacked! ⛄'},
+ {e:'🙂',h:'Add a head',b:()=>`<ol><li>Add one more <b>Sphere</b>.</li><li>Use <b>Scale</b> to make it a bit <b>smaller</b>.</li><li>Use <b>Move</b> to put it on the very top.</li></ol>`,ok:()=>{const b=tBalls();if(b.length<3)return false;const y=b.map(o=>o.pos[1]).sort((a,c)=>a-c);return y[2]-y[0]>1&&b.some(o=>Math.max(...o.scl)<1)},good:'Look, it\'s a snowman! 🥳'},
+ {e:'🥕',h:'Carrot nose',b:()=>`<ol><li>Add a <b>Cone</b>.</li><li>Find <b>Colour</b> ${tSay('on the right side','in <b>Props</b>')} and pick <b style="color:#e87a00">orange</b>.</li><li>Tap <b>Rotate</b> and turn it so the point sticks out sideways, like a nose.</li><li>Use <b>Scale</b> (smaller) and <b>Move</b> to stick it on the face.</li></ol>`,ok:()=>tNew().some(o=>o.type==='cone'&&(c=>c.r>.6&&c.g>.2&&c.g<.8&&c.b<.45)(tCol(o))),good:'Nice carrot! 🥕'},
+ {e:'👁️',h:'Two eyes',b:()=>`<ol><li>Add a <b>Sphere</b>, make it <b>tiny</b> with Scale, and colour it <b>black</b>.</li><li>Move it onto the face.</li><li>Tap <b>Duplicate</b> to make a copy, and move the copy next to it.</li></ol>`,ok:()=>tBalls().filter(o=>(c=>c.r+c.g+c.b<.6)(tCol(o))).length>=2,good:'Hello, snowman! 👋'},
+ {e:'🏆',h:'You did it!',b:()=>`<p>You made your first 3D model! ⛄✨</p><p><b>Ideas to try next:</b></p><ol><li>A hat: a black <b>Cylinder</b> on the head.</li><li>Arms: two thin brown <b>Cylinders</b>.</li><li>Buttons: tiny black balls down the tummy.</li><li>Open <b>Stuffs ▾</b> for flowers and a bow!</li></ol><p>Press <b>Save project</b> to keep it.</p>`}
+];
+function tutRender(){
+ const st=TSTEPS[TUT.i],ok=st.ok?st.ok():true;if(ok)TUT.done[TUT.i]=true;
+ $('#tutDots').innerHTML=TSTEPS.map((_,k)=>`<i class="${k===TUT.i?'on':TUT.done[k]?'done':''}"></i>`).join('');
+ $('#tutBody').innerHTML=`<div class="big">${st.e}</div><h3>${st.h}</h3>${st.b()}${st.ok?(ok?`<div class="ok">✅ ${st.good}</div>`:`<div class="wait">👉 Try it now…</div>`):''}`;
+ $('#tutNext').disabled=!ok;$('#tutNext').textContent=TUT.i===TSTEPS.length-1?'Finish 🎉':'Next ▶';TUT.lastOk=ok;
+ try{localStorage.setItem('nm_tut',TUT.i)}catch(e){}
+}
+function tutGo(i){TUT.i=Math.max(0,Math.min(TSTEPS.length-1,i));const st=TSTEPS[TUT.i];if(st.start)st.start();tutRender()}
+function tutOpen(){TUT.on=true;TUT.base=new Set(objs.map(o=>o.id));TUT.done=[];$('#tut').hidden=false;$('#tut').classList.remove('min');let i=0;try{i=+localStorage.getItem('nm_tut')||0}catch(e){}if(i>=TSTEPS.length-1)i=0;if(i>1)i=1;tutGo(i);try{localStorage.setItem('nm_tut_seen','1')}catch(e){}}
+setInterval(()=>{if(!TUT.on||$('#tut').hidden)return;const st=TSTEPS[TUT.i];if(st.ok&&st.ok()!==TUT.lastOk){tutRender();if(TUT.lastOk)toast('✅ '+st.good)}},400);
+Object.assign(CMD,{learn:tutOpen,tutnext:()=>{if(TUT.i===TSTEPS.length-1){$('#tut').hidden=true;TUT.on=false;toast('🎉 Lesson done!');return}tutGo(TUT.i+1)},tutback:()=>tutGo(TUT.i-1),tutskip:()=>tutGo(TUT.i+1),
+ tutclose:()=>{$('#tut').hidden=true;TUT.on=false},tutmin:()=>{const t=$('#tut');t.classList.toggle('min');$('#tutMinB').textContent=t.classList.contains('min')?'+':'–'}});
+setTimeout(()=>{try{if(!localStorage.getItem('nm_tut_seen')&&!objs.length)tutOpen()}catch(e){}},1500);
 
 function resize(){const w=vp.clientWidth,h=vp.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(bloomOK){bloomComp.setSize(w,h);finalComp.setSize(w,h)}}
 const ro=new ResizeObserver(resize);ro.observe(vp);resize();

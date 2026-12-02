@@ -1820,7 +1820,9 @@ try{const u=window.claude&&window.claude.use&&window.claude.use('downloads');if(
 async function saveFile(name,text){
  if(dl){try{await dl.save({filename:name,data:text});toast('Saved '+name)}catch(e){toast('Download was cancelled or blocked. Use Copy instead.')}return}
  try{
-  const url=URL.createObjectURL(new Blob([text],{type:'text/plain'})),a=document.createElement('a');
+  // the right file type stops phones from adding .txt to the name
+  const ext=(name.split('.').pop()||'').toLowerCase(),type=ext==='json'?'application/json':ext==='mtl'||ext==='obj'?'application/octet-stream':'text/plain';
+  const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');
   a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);toast('Downloading '+name);
  }catch(e){toast('Downloads are blocked here. Use Copy OBJ text.')}
 }

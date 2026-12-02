@@ -132,16 +132,27 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 #dock .sep{flex:none;width:1px;background:var(--line);margin:6px 2px}
 @media(prefers-reduced-motion:no-preference){.b{transition:background .15s,border-color .15s}}
 .libi{display:inline-flex;gap:0}.libi .libx{padding-left:7px;padding-right:7px;opacity:.65}
+#stuffP{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.4);display:flex;align-items:flex-start;justify-content:center;padding:12vh 12px 12px}
+#stuffP[hidden]{display:none}
+.sp-in{background:#1e1f24;border:1px solid #3a3c44;border-radius:12px;padding:14px;width:min(440px,100%);display:flex;flex-direction:column;gap:8px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.sp-h{display:flex;align-items:center;justify-content:space-between}.sp-h b{font-size:16px}
+.sp-in small{opacity:.65;font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
+.sp-g{display:flex;flex-wrap:wrap;gap:6px}
 </style>
 </head>
 <body>
 <div id="app">
+<div id="stuffP" hidden><div class="sp-in" role="dialog" aria-label="Stuffs">
+ <div class="sp-h"><b>Stuffs</b><button class="b" data-cmd="stuffs" aria-label="Close">✕</button></div>
+ <small>Flowers (whole, grouped)</small><div class="sp-g"><button class="b" data-cmd="frose">🌹 Rose</button><button class="b" data-cmd="ftulip">🌷 Tulip</button><button class="b" data-cmd="fdaisy">🌼 Flower</button></div>
+ <small>Flower parts</small><div class="sp-g"><button class="b" data-add="rose">Rose bloom</button><button class="b" data-add="tulip">Tulip bloom</button><button class="b" data-add="daisy">Flower petals</button><button class="b" data-add="petal">Petal</button><button class="b" data-add="leaf">Leaf</button><button class="b" data-add="stem">Stem</button></div>
+</div></div>
 <header>
  <div class="brand"><i></i>Nugget Modeler<span id="pname" title="Switch project"></span></div>
  <div class="grp"><small>Add</small>
   <button class="b" data-add="box">Cube</button><button class="b" data-add="sphere">Sphere</button><button class="b" data-add="cyl">Cylinder</button><button class="b" data-add="tube">Hollow Cyl</button><button class="b" data-add="sausage">Sausage</button><button class="b" data-add="cone">Cone</button><button class="b" data-add="pyr">Pyramid</button><button class="b" data-add="prism">Prism</button><button class="b" data-add="torus">Torus</button><button class="b" data-add="ico">Icosphere</button><button class="b" data-add="plane">Plane</button><button class="b" data-add="knot">Knot</button><button class="b" data-add="air">Air block</button>
  </div>
- <div class="grp"><small>More</small><button class="b" data-add="roundbox">Rounded Box</button><button class="b" data-add="wedge">Wedge</button><button class="b" data-add="dome">Dome</button><button class="b" data-add="arch">Arch</button><button class="b" data-add="spring">Spring</button><button class="b" data-add="star">Star</button><button class="b" data-add="heart">Heart</button><button class="b" data-add="gear">Gear</button><button class="b" data-add="plus">Plus</button><button class="b" data-add="egg">Egg</button><button class="b" data-add="teardrop">Teardrop</button><button class="b" data-add="gem">Gem</button><button class="b" data-cmd="text3d">3D Text</button><button class="b" data-cmd="frose">🌹 Rose</button><button class="b" data-cmd="ftulip">🌷 Tulip</button><button class="b" data-cmd="fdaisy">🌼 Flower</button><button class="b" data-add="rose">Rose bloom</button><button class="b" data-add="petal">Petal</button><button class="b" data-add="leaf">Leaf</button><button class="b" data-add="stem">Stem</button><button class="b" data-cmd="addattach">Attach point</button>
+ <div class="grp"><small>More</small><button class="b" data-add="roundbox">Rounded Box</button><button class="b" data-add="wedge">Wedge</button><button class="b" data-add="dome">Dome</button><button class="b" data-add="arch">Arch</button><button class="b" data-add="spring">Spring</button><button class="b" data-add="star">Star</button><button class="b" data-add="heart">Heart</button><button class="b" data-add="gear">Gear</button><button class="b" data-add="plus">Plus</button><button class="b" data-add="egg">Egg</button><button class="b" data-add="teardrop">Teardrop</button><button class="b" data-add="gem">Gem</button><button class="b" data-cmd="text3d">3D Text</button><button class="b pri" data-cmd="stuffs">Stuffs ▾</button><button class="b" data-cmd="addattach">Attach point</button>
  </div>
  <div class="grp" id="libGrp"><small>My parts</small></div>
  <div class="grp"><small>Food</small><button class="b" data-add="donut">Donut</button><button class="b" data-add="pizza">Pizza Slice</button><button class="b" data-add="cheese">Cheese</button><button class="b" data-add="banana">Banana</button><button class="b" data-add="croissant">Croissant</button><button class="b" data-add="carrot">Carrot</button><button class="b" data-add="candy">Candy</button><button class="b" data-add="icecream">Ice Cream</button><button class="b" data-add="mushroom">Mushroom</button><button class="b" data-add="pancakes">Pancakes</button><button class="b" data-add="cookie">Cookie</button><button class="b" data-add="bun">Bun</button>
@@ -342,7 +353,7 @@ function bloom(r,n,open,seg,o={}){
  return mergeGeos(out);
 }
 const PRIM={
- rose:{n:'Rose',col:'#b3121f',sm:true,p:{r:.5,petals:26,open:.65,seg:8},g:p=>bloom(p.r,p.petals,Math.max(0,Math.min(1,p.open)),p.seg)},
+ rose:{n:'Rose',col:'#b3121f',sm:true,p:{r:.5,petals:26,open:.65,tall:1.6,seg:8},g:p=>{const g=bloom(p.r,p.petals,Math.max(0,Math.min(1,p.open)),p.seg);g.scale(1,Math.max(.2,p.tall??1.6),1);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g}},
  tulip:{n:'Tulip',col:'#e8455a',sm:true,p:{r:.45,petals:6,open:.15,seg:8},g:p=>bloom(p.r,p.petals,Math.max(0,Math.min(1,p.open)),p.seg,{cup:.9,curl:.05,wid:.8,even:true,flat:false})},
  daisy:{n:'Flower',col:'#f4f1ea',sm:true,p:{r:.5,petals:12,open:.85,seg:6},g:p=>bloom(p.r,p.petals,Math.max(0,Math.min(1,p.open)),p.seg,{flat:true,even:true,shape:'daisy',wid:.28,cup:.25,curl:.06})},
  petal:{n:'Petal',col:'#d6243a',sm:true,p:{len:.5,w:.35,cup:.6,curl:.2,seg:8},g:p=>petalGeo(p.len,p.w,p.cup,p.curl,p.seg)},
@@ -1620,7 +1631,7 @@ const CMD={
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
  sh_squash:()=>shapeOp('squash','Squash/Stretch'),sh_bulge:()=>shapeOp('bulge','Bulge'),sh_wave:()=>shapeOp('wave','Wave'),sh_shear:()=>shapeOp('shear','Shear'),sh_melt:()=>shapeOp('melt','Melt'),sh_ripple:()=>shapeOp('ripple','Ripple'),
  sh_cylinderize:()=>shapeOp('cylinderize','Cylinderize'),sh_blockify:()=>shapeOp('blockify','Blockify'),sh_cut:()=>shapeOp('cut','Cut flat'),sh_symmetrize:()=>shapeOp('symmetrize','Symmetrize'),sh_solidify:()=>shapeOp('solidify','Solidify'),sh_simplify:()=>shapeOp('simplify','Simplify'),
- sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,frose:()=>addFlower('rose'),ftulip:()=>addFlower('tulip'),fdaisy:()=>addFlower('daisy'),bgreset:()=>{setBg('');toast('Background reset')},addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
+ sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,frose:()=>addFlower('rose'),ftulip:()=>addFlower('tulip'),fdaisy:()=>addFlower('daisy'),stuffs:()=>{const p=$('#stuffP');p.hidden=!p.hidden},bgreset:()=>{setBg('');toast('Background reset')},addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
  scb_raise:()=>setBrush('raise'),scb_dent:()=>setBrush('dent'),scb_smooth:()=>setBrush('smooth'),scb_flatten:()=>setBrush('flatten'),scb_pinch:()=>setBrush('pinch'),vgrow:selGrow,vlinked:selLinked,vinvert:selInvert,
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
  airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},
@@ -1650,6 +1661,8 @@ document.addEventListener('click',e=>{
  const c=e.target.closest('[data-cmd]');if(c&&CMD[c.dataset.cmd])CMD[c.dataset.cmd]();
 });
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').hidden=true});
+// Stuffs panel: close on backdrop tap, or after picking something
+$('#stuffP').addEventListener('click',e=>{if(e.target.id==='stuffP'||(e.target.closest('[data-add],[data-cmd]')&&!e.target.closest('[data-cmd=stuffs]')))setTimeout(()=>$('#stuffP').hidden=true,0)});
 
 addEventListener('keydown',e=>{
  if(e.target.closest&&e.target.closest('input,textarea,select'))return;

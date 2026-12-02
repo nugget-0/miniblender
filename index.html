@@ -158,7 +158,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
  <div class="grp"><small>Food</small><button class="b" data-add="donut">Donut</button><button class="b" data-add="pizza">Pizza Slice</button><button class="b" data-add="cheese">Cheese</button><button class="b" data-add="banana">Banana</button><button class="b" data-add="croissant">Croissant</button><button class="b" data-add="carrot">Carrot</button><button class="b" data-add="candy">Candy</button><button class="b" data-add="icecream">Ice Cream</button><button class="b" data-add="mushroom">Mushroom</button><button class="b" data-add="pancakes">Pancakes</button><button class="b" data-add="cookie">Cookie</button><button class="b" data-add="bun">Bun</button>
  </div>
  <div class="grp"><small>Tool</small>
-  <button class="b on" data-cmd="move">Move<kbd>W</kbd></button><button class="b" data-cmd="rotate">Rotate<kbd>E</kbd></button><button class="b" data-cmd="scale">Scale<kbd>R</kbd></button><button class="b" data-cmd="edit">Edit verts<kbd>Tab</kbd></button><button class="b" data-cmd="pivot">Pivot<kbd>P</kbd></button><button class="b" data-cmd="round">Round</button><button class="b" data-cmd="box">Box<kbd>hold T</kbd></button><button class="b" data-cmd="animate">Animate</button><button class="b" data-cmd="snap">Snap</button><button class="b" data-cmd="space">Local</button>
+  <button class="b on" data-cmd="move">Move<kbd>W</kbd></button><button class="b" data-cmd="rotate">Rotate<kbd>E</kbd></button><button class="b" data-cmd="scale">Scale<kbd>R</kbd></button><button class="b" data-cmd="edit">Edit verts<kbd>Tab</kbd></button><button class="b" data-cmd="pivot">Pivot<kbd>P</kbd></button><button class="b" data-cmd="round">Round</button><button class="b" data-cmd="box">Box<kbd>hold T</kbd></button><button class="b" data-cmd="animate">Animate</button><button class="b" data-cmd="snap">Snap</button><button class="b" data-cmd="space">Local</button><button class="b" data-cmd="deep" title="Select single parts inside groups">Ungrouped</button>
  </div>
  <div class="grp"><small>Edit</small>
   <button class="b" data-cmd="undo">Undo</button><button class="b" data-cmd="redo">Redo</button><button class="b" data-cmd="dup">Duplicate</button><button class="b" data-cmd="del">Delete</button><button class="b" data-cmd="group">Group<kbd>Ctrl+G</kbd></button><button class="b" data-cmd="ungroup">Ungroup</button>
@@ -203,7 +203,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 <nav id="dock" aria-label="Phone tools">
  <button class="b" data-ph="menu">Menu</button><button class="b" data-ph="parts">Parts</button><button class="b" data-ph="props">Props</button><span class="sep"></span>
  <button class="b" data-cmd="move">Move</button><button class="b" data-cmd="rotate">Rotate</button><button class="b" data-cmd="scale">Scale</button><button class="b" data-cmd="pivot">Pivot</button><button class="b" data-cmd="round">Round</button><button class="b" data-cmd="edit">Verts</button><span class="sep"></span>
- <button class="b" data-ph="multi">Multi</button><button class="b" data-cmd="box">Box</button><button class="b" data-cmd="group">Group</button><button class="b" data-cmd="animate">Anim</button><button class="b on" data-cmd="airshow">Air</button><span class="sep"></span>
+ <button class="b" data-ph="multi">Multi</button><button class="b" data-cmd="box">Box</button><button class="b" data-cmd="group">Group</button><button class="b" data-cmd="deep">Ungrouped</button><button class="b" data-cmd="animate">Anim</button><button class="b on" data-cmd="airshow">Air</button><span class="sep"></span>
  <button class="b" data-cmd="undo">Undo</button><button class="b" data-cmd="redo">Redo</button><button class="b" data-cmd="dup">Copy</button><button class="b" data-cmd="del">Delete</button><button class="b" data-cmd="focus">Focus</button><span class="sep"></span>
  <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Link</button><button class="b pri" data-cmd="expjson">Export</button><button class="b" data-cmd="phone">PC mode</button>
 </nav>
@@ -479,6 +479,8 @@ const cur=()=>objs.find(o=>o.id===sel)||null;
 let msel=new Set(),xhelp=[];
 const N=id=>meshes.get(id)||gnodes.get(id);
 const isG=o=>!!o&&o.kind==='group';
+let deepPick=(()=>{try{return localStorage.getItem('nm_deep')==='1'}catch(e){return false}})();
+function toggleDeep(){deepPick=!deepPick;try{localStorage.setItem('nm_deep',deepPick?'1':'0')}catch(e){}document.querySelectorAll('[data-cmd=deep]').forEach(b=>b.classList.toggle('on',deepPick));toast(deepPick?'Ungrouped: clicks select single parts, even inside groups':'Grouped: first click selects the whole group')}
 const byId=id=>objs.find(o=>o.id===id);
 const kidsOf=id=>objs.filter(o=>(o.parent??null)===id);
 function descOf(id){const out=[];const walk=i=>{for(const k of kidsOf(i)){out.push(k);walk(k.id)}};walk(id);return out}
@@ -1031,6 +1033,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
  if(!hits.length){if(!add)select(null);return}
  // first click picks the outermost group, clicking again goes one level deeper down to the part
  const hit=byId(hits[0].object.userData.id),chain=[hit,...ancestors(hit)];
+ if(deepPick){if(!add)msel.clear();select(hit.id,add);return} // ungrouped view: always the part you clicked
  const i=chain.findIndex(c=>c.id===sel);if(!add)msel.clear();
  select((i===-1?chain[chain.length-1]:chain[Math.max(0,i-1)]).id,add);
 });
@@ -1301,6 +1304,7 @@ document.addEventListener('click',e=>{
  LIB.del(d.dataset.libdel).then(libRender).then(()=>toast('Removed from My parts')).catch(()=>toast('Could not remove it'));
 });
 libRender();
+document.querySelectorAll('[data-cmd=deep]').forEach(b=>b.classList.toggle('on',deepPick));
 
 /* ---------- views ---------- */
 function view(k){
@@ -1633,7 +1637,7 @@ const CMD={
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
  sh_squash:()=>shapeOp('squash','Squash/Stretch'),sh_bulge:()=>shapeOp('bulge','Bulge'),sh_wave:()=>shapeOp('wave','Wave'),sh_shear:()=>shapeOp('shear','Shear'),sh_melt:()=>shapeOp('melt','Melt'),sh_ripple:()=>shapeOp('ripple','Ripple'),
  sh_cylinderize:()=>shapeOp('cylinderize','Cylinderize'),sh_blockify:()=>shapeOp('blockify','Blockify'),sh_cut:()=>shapeOp('cut','Cut flat'),sh_symmetrize:()=>shapeOp('symmetrize','Symmetrize'),sh_solidify:()=>shapeOp('solidify','Solidify'),sh_simplify:()=>shapeOp('simplify','Simplify'),
- sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,frose:()=>addFlower('rose'),ftulip:()=>addFlower('tulip'),fdaisy:()=>addFlower('daisy'),stuffs:()=>{const p=$('#stuffP');p.hidden=!p.hidden},bgreset:()=>{setBg('');toast('Background reset')},addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
+ sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,frose:()=>addFlower('rose'),ftulip:()=>addFlower('tulip'),fdaisy:()=>addFlower('daisy'),stuffs:()=>{const p=$('#stuffP');p.hidden=!p.hidden},deep:toggleDeep,bgreset:()=>{setBg('');toast('Background reset')},addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
  scb_raise:()=>setBrush('raise'),scb_dent:()=>setBrush('dent'),scb_smooth:()=>setBrush('smooth'),scb_flatten:()=>setBrush('flatten'),scb_pinch:()=>setBrush('pinch'),vgrow:selGrow,vlinked:selLinked,vinvert:selInvert,
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
  airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},

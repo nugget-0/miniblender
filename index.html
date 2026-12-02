@@ -138,6 +138,14 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 .sp-h{display:flex;align-items:center;justify-content:space-between}.sp-h b{font-size:16px}
 .sp-in small{opacity:.65;font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
 .sp-g{display:flex;flex-wrap:wrap;gap:6px}
+#fxOv{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}#fxOv[hidden]{display:none}
+#fxOv i{position:absolute;inset:0;opacity:0}.fx-fade{background:#000}.fx-flash{background:#fff}.fx-vig{background:radial-gradient(ellipse at center,transparent 45%,#000 100%)}
+.fx-bar{background:#000;opacity:1!important;height:0;inset:auto 0!important}.fx-top{top:0!important}.fx-bot{bottom:0!important}
+#fxP{position:absolute;right:8px;top:44px;width:min(300px,calc(100% - 16px));max-height:calc(100% - 200px);overflow:auto;z-index:4;background:color-mix(in srgb,var(--panel) 96%,transparent);border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#fxP[hidden]{display:none}.fxh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.fxh b{flex:1}
+.fxr{display:grid;grid-template-columns:88px 1fr 38px;align-items:center;gap:6px;font-size:12px;margin:3px 0}.fxr input[type=range]{width:100%}.fxr span{text-align:right;opacity:.75}
+#aKeys i.cam{background:#4fd1ff;border-radius:50%;transform:none}#aKeys i.fxk{background:#c77dff;transform:none;border-radius:1px;top:0}
+#cViewBtn.on{background:#1e6b8a;border-color:#4fd1ff}#cRecBtn.on{background:#a01818;border-color:#ff5a5a}
 </style>
 </head>
 <body>
@@ -184,6 +192,11 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 </aside>
 
 <main id="vp"><div id="hint">Object mode</div>
+<div id="fxOv" hidden><i class="fx-tint"></i><i class="fx-vig"></i><i class="fx-fade"></i><i class="fx-flash"></i><i class="fx-bar fx-top"></i><i class="fx-bar fx-bot"></i></div>
+<div id="fxP" hidden><div class="fxh"><b>Screen effects</b><span class="mut" id="fxAt"></span><button class="b" data-cmd="fxclose" aria-label="Close">✕</button></div>
+ <div id="fxRows"></div>
+ <div class="tools"><button class="b" data-cmd="fxdel">Delete effects key here</button></div>
+ <p class="mut">Moving a slider saves an effects key at the current time. Effects show in 🎥 Camera view and in recordings.</p></div>
  <div id="anim" hidden>
   <div class="arow">
    <select id="aSel" aria-label="Animation"></select><input id="aName" aria-label="Animation name"><button class="b" data-cmd="anew">New anim</button><button class="b" data-cmd="adel">Delete anim</button><button class="b" data-cmd="adup">Duplicate</button><button class="b" data-cmd="arev">Reverse</button>
@@ -193,6 +206,9 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
    <button class="b pri" data-cmd="aplay" id="aPlayBtn">Play</button><button class="b" data-cmd="aprev">Prev key</button><button class="b" data-cmd="anext">Next key</button>
    <button class="b pri" data-cmd="akey">Key<kbd>K</kbd></button><button class="b" data-cmd="aunkey">Delete key</button><button class="b" data-cmd="acopy">Copy pose</button><button class="b" data-cmd="apaste">Paste pose</button><label class="al">Ease <select id="aEase" disabled><option value="">Auto (anim setting)</option><option value="linear">Linear</option><option value="smooth">Smooth</option><option value="in">Slow start</option><option value="out">Slow end</option><option value="inout">Slow both</option><option value="back">Overshoot</option><option value="bounce">Bounce</option><option value="elastic">Elastic</option><option value="step">Snap (no blend)</option></select></label><label class="al"><input type="checkbox" id="aOnion"> Onion skin</label><label class="al"><input type="checkbox" id="aAuto" checked> Auto key</label><label class="al">Speed <input type="range" id="aSpd" min="0.1" max="3" step="0.05" value="1" style="width:110px"> <b id="aSpdV">1×</b></label>
    <span id="aTime">0.00s</span>
+  </div>
+  <div class="arow"><b style="font-size:12px;opacity:.8">Animator+</b>
+   <button class="b" data-cmd="cview" id="cViewBtn">🎥 Camera view</button><button class="b pri" data-cmd="ckey">Key camera</button><button class="b" data-cmd="cdel">Delete cam key</button><button class="b" data-cmd="fxopen">✨ Effects</button><button class="b" data-cmd="crec" id="cRecBtn">⏺ Record video</button>
   </div>
   <div id="aTrack"><div id="aKeys"></div><input type="range" id="aT" min="0" max="1" step="0.01" value="0" aria-label="Time"></div>
  </div>
@@ -1930,11 +1946,11 @@ function stats(){
 /* ---------- glow (bloom): only parts with Brightness > 0 get a light halo ---------- */
 let glowOn=true;try{glowOn=localStorage.getItem('nugget-modeler-glow')!=='0'}catch(e){}
 const bloomOK=!!(THREE.EffectComposer&&THREE.UnrealBloomPass&&THREE.RenderPass&&THREE.ShaderPass);
-let bloomComp=null,finalComp=null;
+let bloomComp=null,finalComp=null,bloomPass=null;
 if(bloomOK){
  bloomComp=new THREE.EffectComposer(renderer);bloomComp.renderToScreen=false;
  bloomComp.addPass(new THREE.RenderPass(scene,camera));
- bloomComp.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(256,256),1.2,0.5,0));
+ bloomComp.addPass(bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(256,256),1.2,0.5,0));
  const mix=new THREE.ShaderPass(new THREE.ShaderMaterial({
   uniforms:{baseTexture:{value:null},bloomTexture:{value:bloomComp.renderTarget2.texture}},
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
@@ -2350,7 +2366,9 @@ function delKey(){
 function keyTimes(onlySel){const a=curA();if(!a)return[];const ids=onlySel&&msel.size?[...msel]:Object.keys(a.tracks).map(Number);const t=new Set();ids.forEach(id=>(a.tracks[id]||[]).forEach(k=>t.add(k.t)));return[...t].sort((x,y)=>x-y)}
 function renderKeys(){const a=curA(),el=$('#aKeys');if(!a){el.innerHTML='';return}
  const mine=new Set(msel.size?keyTimes(true):[]),all=keyTimes(false);
- el.innerHTML=all.map(t=>`<i style="left:${Math.min(100,t/a.len*100)}%;${msel.size&&!mine.has(t)?'opacity:.3':''}"></i>`).join('');
+ el.innerHTML=all.map(t=>`<i style="left:${Math.min(100,t/a.len*100)}%;${msel.size&&!mine.has(t)?'opacity:.3':''}"></i>`).join('')
+  +(a.cam||[]).map(k=>`<i class="cam" title="Camera key" style="left:${Math.min(100,k.t/a.len*100)}%"></i>`).join('')
+  +(a.fx||[]).map(k=>`<i class="fxk" title="Effects key" style="left:${Math.min(100,k.t/a.len*100)}%"></i>`).join('');
  const n=Object.values(a.tracks).reduce((x,K)=>x+K.length,0);$('#aTime').title=n+' keys in '+curAnim}
 function updTime(){updEase();const a=curA();$('#aT').value=animT;const n=a?Object.values(a.tracks).reduce((x,K)=>x+K.length,0):0;$('#aTime').textContent=animT.toFixed(2)+'s'+(a?' / '+a.len.toFixed(2)+'s · '+n+' key'+(n===1?'':'s'):'')}
 function renderAnimUI(){
@@ -2370,7 +2388,7 @@ function toggleAnim(){
  if(edit)exitEdit(true);pivMode=false;
  animOn=!animOn;$('#anim').hidden=!animOn;
  if(animOn){if(!Object.keys(anims).length){anims.Idle={len:2,loop:true,smooth:true,tracks:{}};commit()}animT=0;playing=false;renderAnimUI();applyPose();toast('Animate: pose things, press Key (K). Auto key saves a key when you let go.')}
- else{playing=false;clearGhosts();restPose()}
+ else{playing=false;clearGhosts();restPose();if(camView)setCamView(false);$('#fxP').hidden=true}
  select(sel);btns();hint();
 }
 function newAnim(){let i=Object.keys(anims).length+1,n='Anim '+i;while(anims[n])n='Anim '+ ++i;anims[n]={len:2,loop:true,smooth:true,tracks:{}};curAnim=n;animT=0;commit();renderAnimUI();applyPose();setTimeout(()=>{$('#aName').focus();$('#aName').select()},30)}
@@ -2427,13 +2445,88 @@ rebuildAll();last=snap();select(null);btns();
  setPhone(p?p==='1':(matchMedia('(pointer:coarse)').matches&&Math.min(innerWidth,innerHeight)<820))}
 initProjects();
 
+/* ================= Animator+: camera keys, screen effects, video recording ================= */
+const FXD={fade:0,flash:0,vig:0,tintA:0,tint:'#ff3b3b',bars:0,shake:0,blur:0,gray:0,bloom:1};
+const FXS=[['fade','Fade to black',0,1,.01],['flash','White flash',0,1,.01],['vig','Vignette',0,1,.01],['tintA','Colour tint',0,1,.01],['tint','Tint colour'],['bars','Movie bars',0,.25,.005],['shake','Camera shake',0,1,.01],['blur','Blur',0,12,.5],['gray','Black & white',0,1,.01],['bloom','Glow strength',0,4,.05]];
+let camView=false,savedCam=null,rec=null;
+const lerpN=(a,b,f)=>a+(b-a)*f,hexLerp=(a,b,f)=>'#'+new THREE.Color(a).lerp(new THREE.Color(b),f).getHexString();
+function segAt(K,t,smooth){let i=0;while(i<K.length-1&&K[i+1].t<=t)i++;const a=K[i],b=K[Math.min(i+1,K.length-1)];let f=(b===a||t<=a.t)?0:Math.min(1,(t-a.t)/((b.t-a.t)||1));if(b.e&&EASE[b.e])f=EASE[b.e](f);else if(smooth)f=f*f*(3-2*f);return[a,b,f]}
+function camAt(a,t){const K=a&&a.cam;if(!K||!K.length)return null;const [x,y,f]=segAt(K,t,a.smooth);
+ return{p:new THREE.Vector3().fromArray(x.p).lerp(new THREE.Vector3().fromArray(y.p),f),tg:new THREE.Vector3().fromArray(x.tg).lerp(new THREE.Vector3().fromArray(y.tg),f),fov:lerpN(x.fov,y.fov,f)}}
+function fxAt(a,t){const K=a&&a.fx;if(!K||!K.length)return{...FXD};const [x,y,f]=segAt(K,t,false),o={};
+ for(const k in FXD)o[k]=k==='tint'?hexLerp(x.v.tint??FXD.tint,y.v.tint??FXD.tint,f):lerpN(x.v[k]??FXD[k],y.v[k]??FXD[k],f);return o}
+function camKey(){const a=curA();if(!a)return;if(camView)return toast('Turn off 🎥 Camera view, frame your shot, then press Key camera');
+ a.cam=a.cam||[];const k={t:r4(animT),p:camera.position.toArray().map(r4),tg:orbit.target.toArray().map(r4),fov:r4(camera.fov)},j=a.cam.findIndex(x=>Math.abs(x.t-k.t)<.005);
+ if(j>=0)a.cam[j]=k;else{a.cam.push(k);a.cam.sort((x,y)=>x.t-y.t)}commit();renderKeys();toast('Camera key at '+animT.toFixed(2)+'s ('+a.cam.length+' total)')}
+function camDel(){const a=curA();if(!a||!a.cam)return;const n=a.cam.length;a.cam=a.cam.filter(x=>Math.abs(x.t-animT)>=.005);if(a.cam.length===n)return toast('No camera key at this time');commit();renderKeys();toast('Camera key deleted')}
+function setCamView(on){
+ const a=curA();if(on&&!(a&&a.cam&&a.cam.length))return toast('Add a camera key first: frame a shot and press Key camera');
+ camView=on;$('#cViewBtn').classList.toggle('on',on);$('#fxOv').hidden=!on;
+ if(on){savedCam={p:camera.position.clone(),tg:orbit.target.clone(),fov:camera.fov};orbit.enabled=false;tc.detach&&tc.detach();toast('🎥 Camera view: this is what the video shows')}
+ else{if(savedCam){camera.position.copy(savedCam.p);orbit.target.copy(savedCam.tg);camera.fov=savedCam.fov;camera.updateProjectionMatrix()}orbit.enabled=true;renderer.domElement.style.filter='';select(sel)}
+}
+/* effects panel */
+function fxUI(){const a=curA(),v=fxAt(a,animT);$('#fxAt').textContent='at '+animT.toFixed(2)+'s';
+ $('#fxRows').innerHTML=FXS.map(([k,l,mn,mx,st])=>k==='tint'?`<label class="fxr"><span style="text-align:left">${l}</span><input type="color" data-fx="tint" value="${v.tint}"><span></span></label>`
+  :`<label class="fxr"><span style="text-align:left">${l}</span><input type="range" data-fx="${k}" min="${mn}" max="${mx}" step="${st}" value="${v[k]}"><span>${(+v[k]).toFixed(2)}</span></label>`).join('')}
+$('#fxP').addEventListener('input',e=>{const k=e.target.dataset.fx;if(!k)return;const a=curA();if(!a)return;a.fx=a.fx||[];
+ let key=a.fx.find(x=>Math.abs(x.t-animT)<.005);if(!key){key={t:r4(animT),v:{...fxAt(a,animT)}};a.fx.push(key);a.fx.sort((x,y)=>x.t-y.t)}
+ key.v[k]=k==='tint'?e.target.value:+e.target.value;const sp=e.target.parentNode.querySelector('span:last-child');if(sp&&k!=='tint')sp.textContent=(+e.target.value).toFixed(2);renderKeys();clearTimeout(fxUI.c);fxUI.c=setTimeout(commit,400)});
+function fxDel(){const a=curA();if(!a||!a.fx)return;const n=a.fx.length;a.fx=a.fx.filter(x=>Math.abs(x.t-animT)>=.005);if(a.fx.length===n)return toast('No effects key at this time');commit();renderKeys();fxUI();toast('Effects key deleted')}
+/* draw one frame: camera from keys, helpers hidden, effects on top */
+const cineHide=()=>[grid,axes,pivMark,tc,helper,...xhelp,ed&&ed.pts,...ghosts].filter(x=>x&&x.visible);
+let fxLastT=-1;
+function cineFrame(){
+ if(!(animOn&&camView)){renderFrame();if(!$('#fxP').hidden&&Math.abs(fxLastT-animT)>.004){fxLastT=animT;fxUI()}return}
+ const a=curA(),c=camAt(a,animT),v=fxAt(a,animT);
+ if(c){camera.position.copy(c.p);camera.lookAt(c.tg);if(Math.abs(camera.fov-c.fov)>.01){camera.fov=c.fov;camera.updateProjectionMatrix()}}
+ if(v.shake>0){const d=camera.position.distanceTo(c?c.tg:orbit.target)*.02*v.shake;camera.position.x+=(Math.random()-.5)*d;camera.position.y+=(Math.random()-.5)*d;camera.position.z+=(Math.random()-.5)*d}
+ if(bloomPass)bloomPass.strength=1.2*v.bloom;
+ renderer.domElement.style.filter=(v.blur>0?`blur(${v.blur}px) `:'')+(v.gray>0?`grayscale(${v.gray})`:'');
+ const hid=cineHide();hid.forEach(x=>x.visible=false);renderFrame();
+ // overlay for the live view
+ const ov=$('#fxOv');ov.querySelector('.fx-fade').style.opacity=v.fade;ov.querySelector('.fx-flash').style.opacity=v.flash;ov.querySelector('.fx-vig').style.opacity=v.vig;
+ const ti=ov.querySelector('.fx-tint');ti.style.background=v.tint;ti.style.opacity=v.tintA*.6;ov.querySelectorAll('.fx-bar').forEach(b=>b.style.height=(v.bars*100)+'%');
+ if(rec)recDraw(v);
+ hid.forEach(x=>x.visible=true);
+ if(!$('#fxP').hidden&&Math.abs(fxLastT-animT)>.004){fxLastT=animT;fxUI()}
+}
+/* recording: copy each frame + effects onto a 2D canvas and record that */
+function recDraw(v){
+ const cv=rec.cv,g=rec.g,W=cv.width,H=cv.height;
+ g.filter=(v.blur>0?`blur(${v.blur*rec.k}px) `:'')+(v.gray>0?`grayscale(${v.gray})`:'')||'none';
+ g.fillStyle=rec.bg;g.fillRect(0,0,W,H);g.drawImage(renderer.domElement,0,0,W,H);g.filter='none';
+ if(v.tintA>0){g.globalAlpha=v.tintA*.6;g.fillStyle=v.tint;g.fillRect(0,0,W,H)}
+ if(v.vig>0){g.globalAlpha=v.vig;const r=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);r.addColorStop(0,'rgba(0,0,0,0)');r.addColorStop(1,'#000');g.fillStyle=r;g.fillRect(0,0,W,H)}
+ if(v.fade>0){g.globalAlpha=v.fade;g.fillStyle='#000';g.fillRect(0,0,W,H)}
+ if(v.flash>0){g.globalAlpha=v.flash;g.fillStyle='#fff';g.fillRect(0,0,W,H)}
+ g.globalAlpha=1;if(v.bars>0){g.fillStyle='#000';g.fillRect(0,0,W,H*v.bars);g.fillRect(0,H*(1-v.bars),W,H*v.bars)}
+}
+function recStart(){
+ const a=curA();if(!a)return;if(rec)return recStop();
+ if(!(a.cam&&a.cam.length))return toast('Add at least one camera key first');
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)return toast('Video recording is not supported in this browser');
+ if(!camView)setCamView(true);
+ const src=renderer.domElement,cv=document.createElement('canvas');cv.width=src.width&~1;cv.height=src.height&~1;
+ const type=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+ const stream=cv.captureStream(30),mr=new MediaRecorder(stream,type?{mimeType:type,videoBitsPerSecond:8e6}:{}),chunks=[];
+ rec={cv,g:cv.getContext('2d'),mr,k:src.width/Math.max(1,src.clientWidth),bg:(c=>!c||/rgba\(.*,\s*0\)|transparent/.test(c)?'#2b2d33':c)(getComputedStyle(vp).backgroundColor),wasLoop:a.loop,type};
+ mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+ mr.onstop=()=>{const blob=new Blob(chunks,{type:type||'video/webm'}),ext=/mp4/.test(type)?'mp4':'webm',url=URL.createObjectURL(blob),el=document.createElement('a');
+  el.href=url;el.download=(curAnim||'video').replace(/[^\w-]+/g,'_')+'.'+ext;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(url),8000);toast('Saved '+el.download)};
+ a.loop=false;animT=0;playing=true;lastTS=performance.now();$('#aPlayBtn').textContent='Pause';mr.start(250);$('#cRecBtn').classList.add('on');$('#cRecBtn').textContent='⏹ Stop';toast('Recording… it stops at the end of the animation');
+}
+function recStop(){if(!rec)return;const a=curA();if(a)a.loop=rec.wasLoop;try{rec.mr.stop()}catch(e){}rec=null;playing=false;$('#aPlayBtn').textContent='Play';$('#cRecBtn').classList.remove('on');$('#cRecBtn').textContent='⏺ Record video'}
+setInterval(()=>{if(rec&&!playing)recStop()},100);
+Object.assign(CMD,{cview:()=>setCamView(!camView),ckey:camKey,cdel:camDel,crec:recStart,fxopen:()=>{const p=$('#fxP');p.hidden=!p.hidden;if(!p.hidden)fxUI()},fxclose:()=>{$('#fxP').hidden=true},fxdel:fxDel});
+
 function resize(){const w=vp.clientWidth,h=vp.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(bloomOK){bloomComp.setSize(w,h);finalComp.setSize(w,h)}}
 const ro=new ResizeObserver(resize);ro.observe(vp);resize();
 (function loop(){requestAnimationFrame(loop);animTick();if((boxMode||tDown||box)&&!tc.dragging)orbit.enabled=false;orbit.update();if(helper)helper.update();updHandles();
  xhelp.forEach(h=>h.update());updCorners();
  {const o=cur(),m=o&&N(o.id);pivMark.visible=!!(m&&effVis(o)&&showPiv);
   if(pivMark.visible){if(pivMode&&tc.object===pivDummy)pivMark.position.copy(pivDummy.position);else m.getWorldPosition(pivMark.position);m.getWorldQuaternion(pivMark.quaternion);pivMark.scale.setScalar(camera.position.distanceTo(pivMark.position)*.07)}} // same size on screen at any zoom
- renderFrame()})();
+ cineFrame()})();
 }
 </script>
 </body>

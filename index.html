@@ -1097,6 +1097,39 @@ addEventListener('pointerup',()=>{
  storeVerts();commit();if(ed.s.size)vertGizmo();
 });
 
+/* ---------- merge: many parts -> one mesh per colour/material (keeps the look, far fewer objects) ---------- */
+function mergeParts(){
+ if(edit)exitEdit(true);
+ const tops=[...msel].filter(id=>byId(id)&&!ancestors(byId(id)).some(a=>msel.has(a.id)));
+ const parts=selParts().filter(o=>!o.air&&!o.attach&&effVis(o)&&meshes.get(o.id));
+ if(parts.length<2)return toast('Select a group or 2+ parts to merge');
+ const t0=byId(tops[0]),intoG=tops.length===1&&isG(t0),parentId=intoG?t0.id:(t0.parent??null);
+ const pn=parentId!=null?N(parentId):root;pn.updateWorldMatrix(true,false);const inv=pn.matrixWorld.clone().invert();
+ const B=new Map(),v=new THREE.Vector3();
+ for(const o of parts){
+  const m=meshes.get(o.id);m.updateWorldMatrix(true,false);const M=inv.clone().multiply(m.matrixWorld),flip=M.determinant()<0;
+  const g=m.geometry,pa=g.attributes.position,ix=g.index,n=ix?ix.count:pa.count;
+  const key=[o.color,o.rough,o.metal,o.opacity??1,o.glow??0,o.design||'',o.dscale??1,o.smooth].join('|');
+  let b=B.get(key);if(!b){b={src:o,p:[]};B.set(key,b)}
+  for(let t=0;t+2<n;t+=3){const T=[0,1,2].map(k=>ix?ix.getX(t+k):t+k);if(flip)T.reverse();for(const i of T){v.fromBufferAttribute(pa,i).applyMatrix4(M);b.p.push(r4(v.x),r4(v.y),r4(v.z))}}
+ }
+ const gone=new Set(parts.map(o=>o.id)),made=[];let k=1;
+ const base=intoG?t0.name:(tops.length===1?t0.name:'Merged');
+ for(const b of B.values()){
+  const P=b.p,mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(let i=0;i<P.length;i+=3)for(let a=0;a<3;a++){mn[a]=Math.min(mn[a],P[i+a]);mx[a]=Math.max(mx[a],P[i+a])}
+  const c=[0,1,2].map(a=>r4((mn[a]+mx[a])/2));for(let i=0;i<P.length;i+=3)for(let a=0;a<3;a++)P[i+a]=r4(P[i+a]-c[a]);
+  const s0=b.src,o=newObj('box',B.size>1?base+' part '+k++:base+(intoG?' mesh':''));
+  Object.assign(o,{custom:{p:P,i:null},color:s0.color,rough:s0.rough,metal:s0.metal,opacity:s0.opacity,glow:s0.glow,design:s0.design,dscale:s0.dscale,smooth:s0.smooth,parent:parentId,pos:c});
+  weld(o);o.custom.p=o.custom.p.map(r4);objs.push(o);made.push(o.id);
+ }
+ // drop the old parts, then any groups inside the merged group that are now empty
+ objs=objs.filter(o=>!gone.has(o.id));
+ for(let again=true;again;){again=false;for(const g of objs.filter(isG)){if(g.id===parentId||!(intoG?ancestors(g).some(a=>a.id===t0.id):tops.includes(g.id)))continue;if(!objs.some(x=>x.parent===g.id)){objs=objs.filter(x=>x!==g);gone.add(g.id);again=true}}}
+ for(const a of Object.values(anims))for(const id of gone)delete a.tracks[id];
+ rebuildAll();msel=new Set(intoG?[t0.id]:made);sel=intoG?t0.id:made[made.length-1];select(sel);commit();
+ toast(`Merged ${parts.length} parts into ${made.length} (one per colour/material)`);
+}
+
 /* ---------- Sculpt brush (vertex edit): drag across the surface ---------- */
 let sculptOn=false,scBrush='raise',scR=.15,scS=.5,sc=null;
 const SC_BR={raise:'Raise',dent:'Dent',smooth:'Smooth',flatten:'Flatten',pinch:'Pinch'};
@@ -1331,7 +1364,7 @@ function renderProps(){
  }
  if(msel.size>1){
   P.innerHTML=`<h3>${msel.size} selected</h3><p class="mut">Group them to move them together, or to keep them labelled as one thing.</p>
-  <div class="tools"><button class="b" data-cmd="libsave">Save to library</button><button class="b pri" data-cmd="group">Group (Ctrl+G)</button><button class="b" data-cmd="del">Delete all</button><button class="b" data-cmd="desel">Deselect</button></div>
+  <div class="tools"><button class="b" data-cmd="merge">Merge into one</button><button class="b" data-cmd="libsave">Save to library</button><button class="b pri" data-cmd="group">Group (Ctrl+G)</button><button class="b" data-cmd="del">Delete all</button><button class="b" data-cmd="desel">Deselect</button></div>
   <label class="f"><span>Colour all</span><input type="color" id="mCol" value="${(selParts()[0]||{}).color||'#ffffff'}"></label>${swatchUI((selParts()[0]||{}).color)}
   <label class="f"><span>Opacity all</span><input type="range" id="mOpa" min="0" max="1" step="0.01" value="${(selParts()[0]||{}).opacity??1}"></label>
   <label class="f"><span>Brightness all</span><span style="display:flex;gap:6px;align-items:center"><input type="range" id="mGlow" min="0" max="2" step="0.01" value="${(selParts()[0]||{}).glow??0}" style="flex:1"><input type="number" id="mGlowN" min="0" step="0.1" value="${(selParts()[0]||{}).glow??0}" style="width:72px" aria-label="Brightness number"></span></label>
@@ -1357,7 +1390,7 @@ function renderProps(){
   <h3 class="s">Pivot</h3>
   <div class="tools"><button class="b ${pivMode?'on':''}" data-cmd="pivot">${pivMode?'Done placing':'Place pivot'}</button><button class="b" data-cmd="ocenter">To centre</button><button class="b" data-cmd="obottom">To bottom</button><button class="b" data-cmd="oworld">To world 0,0,0</button></div>
   <h3 class="s">Tools</h3>
-  <div class="tools"><button class="b" data-cmd="libsave">Save to library</button><button class="b" data-cmd="selkids">Select parts</button><button class="b" data-cmd="ungroup">Ungroup</button><button class="b" data-cmd="floor">Drop to floor</button><button class="b" data-cmd="reset">Reset transform</button><button class="b" data-cmd="dup">Duplicate</button><button class="b" data-cmd="del">Delete</button></div>
+  <div class="tools"><button class="b pri" data-cmd="merge">Merge into one</button><button class="b" data-cmd="libsave">Save to library</button><button class="b" data-cmd="selkids">Select parts</button><button class="b" data-cmd="ungroup">Ungroup</button><button class="b" data-cmd="floor">Drop to floor</button><button class="b" data-cmd="reset">Reset transform</button><button class="b" data-cmd="dup">Duplicate</button><button class="b" data-cmd="del">Delete</button></div>
   ${arrayUI()}`;
   return;
  }
@@ -1521,7 +1554,7 @@ const CMD={
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
  sh_squash:()=>shapeOp('squash','Squash/Stretch'),sh_bulge:()=>shapeOp('bulge','Bulge'),sh_wave:()=>shapeOp('wave','Wave'),sh_shear:()=>shapeOp('shear','Shear'),sh_melt:()=>shapeOp('melt','Melt'),sh_ripple:()=>shapeOp('ripple','Ripple'),
  sh_cylinderize:()=>shapeOp('cylinderize','Cylinderize'),sh_blockify:()=>shapeOp('blockify','Blockify'),sh_cut:()=>shapeOp('cut','Cut flat'),sh_symmetrize:()=>shapeOp('symmetrize','Symmetrize'),sh_solidify:()=>shapeOp('solidify','Solidify'),sh_simplify:()=>shapeOp('simplify','Simplify'),
- sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,addattach:addAttach,libsave:libSave,
+ sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,addattach:addAttach,libsave:libSave,merge:mergeParts,
  scb_raise:()=>setBrush('raise'),scb_dent:()=>setBrush('dent'),scb_smooth:()=>setBrush('smooth'),scb_flatten:()=>setBrush('flatten'),scb_pinch:()=>setBrush('pinch'),vgrow:selGrow,vlinked:selLinked,vinvert:selInvert,
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
  airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},

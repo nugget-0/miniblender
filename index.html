@@ -1111,7 +1111,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
 /* ---------- Roblox-style side scale handles (Scale mode) ---------- */
 const sh=new THREE.Group();sh.visible=false;scene.add(sh);
 const SH=[];
-[[0,1,0xe5484d],[0,-1,0xe5484d],[1,1,0x46a758],[1,-1,0x46a758],[2,1,0x3e7bd6],[2,-1,0x3e7bd6]].forEach(([a,s,c])=>{
+[[0,1,0xe5484d],[0,-1,0xe5484d],[1,1,0x46a758],[1,-1,0x46a758],[2,1,0x3e7bd6],[2,-1,0x3e7bd6],[-1,1,0xffffff]].forEach(([a,s,c])=>{ // a=-1: white corner dot = grow evenly
  const h=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:c,depthTest:false}));
  h.renderOrder=8;h.userData={a,s,dir:new THREE.Vector3()};sh.add(h);SH.push(h);
 });
@@ -1123,7 +1123,10 @@ function updHandles(){
  m.updateWorldMatrix(true,true);
  const cw=g.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld);
  for(const h of SH){
-  const {a,s}=h.userData,fw=faceLocal(g,a,s).applyMatrix4(m.matrixWorld);
+  const {a,s}=h.userData;
+  if(a<0){const cw2=g.boundingBox.max.clone().applyMatrix4(m.matrixWorld),dir=cw2.clone().sub(cw);if(dir.lengthSq()<1e-10)dir.set(1,1,1);dir.normalize();h.userData.dir.copy(dir);
+   const k=camera.position.distanceTo(cw2)*(matchMedia('(pointer:coarse)').matches?.034:.024);h.position.copy(cw2).addScaledVector(dir,k*1.6);h.scale.setScalar(k);continue}
+  const fw=faceLocal(g,a,s).applyMatrix4(m.matrixWorld);
   const dir=fw.clone().sub(cw);
   if(dir.lengthSq()<1e-10)dir.set(0,0,0).setComponent(a,s).applyQuaternion(m.quaternion);
   dir.normalize();h.userData.dir.copy(dir);
@@ -1142,6 +1145,8 @@ vp.addEventListener('pointerdown',e=>{
  const view=camera.getWorldDirection(new THREE.Vector3());
  let n=d.clone().cross(view).cross(d);if(n.lengthSq()<1e-8)n=view.clone().negate();n.normalize();
  const p0=hit.object.position.clone(),b=m.geometry.boundingBox.clone();
+ if(a<0){m.updateWorldMatrix(true,true);const cw=b.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld);
+  sdrag={o,m,a,s,d,p0,b,uni:true,plane:new THREE.Plane().setFromNormalAndCoplanarPoint(n,p0),scl0:m.scale.clone(),pos0:m.position.clone(),Lc:Math.max(1e-4,p0.distanceTo(cw))};orbit.enabled=false;return}
  sdrag={o,m,a,s,d,p0,b,plane:new THREE.Plane().setFromNormalAndCoplanarPoint(n,p0),scl0:m.scale.clone(),pos0:m.position.clone(),L:b.max.getComponent(a)-b.min.getComponent(a)};
  orbit.enabled=false;
 },true);
@@ -1149,6 +1154,7 @@ addEventListener('pointermove',e=>{
  if(!sdrag)return;
  rayAt(e);const X=ray.ray.intersectPlane(sdrag.plane,new THREE.Vector3());if(!X)return;
  const D=sdrag,t=X.sub(D.p0).dot(D.d),sym=e.shiftKey||e.ctrlKey||e.metaKey;
+ if(D.uni){let f=Math.max(.02,(D.Lc+t)/D.Lc);if(snapOn)f=Math.max(.25,Math.round(f*4)/4);D.m.scale.copy(D.scl0).multiplyScalar(f);syncFromMesh(D.o);fillT(D.o);return}
  const s0=D.scl0.getComponent(D.a),L0=D.L*Math.abs(s0);if(L0<1e-6)return;
  let L1=L0+(sym?2*t:t);if(snapOn)L1=Math.round(L1/.25)*.25;L1=Math.max(.01,L1);
  const s1=s0*L1/L0;
@@ -1686,7 +1692,7 @@ function hint(){
  if(eyeMode){$('#hint').textContent='Copy colour: tap the part whose colour you want';return}
  if(roundMode&&!edit){$('#hint').textContent=o&&!isG(o)?`${o.name} · Round: tap a yellow dot to round that corner`:'Round: select a part to see its corners';return}
  if(pivMode&&o){$('#hint').textContent=`${o.name} · Pivot mode: drag to place the pivot`;return}
- $('#hint').textContent=edit?`Vertex edit · ${ed.o.name} · ${({translate:'Move',rotate:'Rotate',scale:'Scale'})[mode]}`:(o?`${o.name} · ${({translate:'Move',rotate:'Rotate',scale:'Scale'})[mode]}${o.lock?' · locked':mode==='scale'?' · drag a dot to stretch that side (Shift = both sides)':''}`:'Object mode · click a shape to select');
+ $('#hint').textContent=edit?`Vertex edit · ${ed.o.name} · ${({translate:'Move',rotate:'Rotate',scale:'Scale'})[mode]}`:(o?`${o.name} · ${({translate:'Move',rotate:'Rotate',scale:'Scale'})[mode]}${o.lock?' · locked':mode==='scale'?' · drag a coloured dot to stretch one side (Shift = both sides) · white dot = grow evenly':''}`:'Object mode · click a shape to select');
 }
 const meshOnly=f=>()=>{if(isG(cur()))return toast('Pick a part inside the group for that');f()};
 const CMD={
@@ -2548,19 +2554,19 @@ const LESSONS=[
   {e:'👋',h:"Welcome, future 3D legend",b:()=>`<p>Today we build a snowman. A noble, round, slightly judgemental snowman. ⛄</p><p>Do each step and a <b style="color:#1e6b2a">green tick ✅</b> appears. Then press <b>Next</b>.</p><p>Messed up? ${UNDO()} is your time machine. Nothing can break. Probably.</p>`},
   {e:'👀',h:"Look around like a tourist",b:()=>`<ol><li>${tSay('Click and drag on empty space','Slide one finger on empty space')} — wheee, the world spins!</li><li>${tSay('Scroll the mouse wheel','Pinch with two fingers')} to zoom. Zoom in. Zoom out. Feel the power.</li></ol>`,start:()=>{TUT.cam0=camera.position.clone()},ok:()=>TUT.cam0&&camera.position.distanceTo(TUT.cam0)>.6,good:'You have mastered… looking. Incredible. 🏆'},
   {e:'⚪',h:"Summon a ball",b:()=>`<ol><li>${ADD('Sphere')}.</li></ol><p>A ball appears. Gaze upon it. This is the snowman's bottom. Yes, really.</p>`,ok:()=>tBalls().length>=1,good:'A ball! Truly the roundest. ⚪'},
-  {e:'🔎',h:"Make it chonky",b:()=>`<ol><li>Tap the ball (it gets an outline).</li><li>Tap <b>Scale</b>${tSay(' (or press <kbd>R</kbd>)','')}.</li><li>Drag the <b>white box in the middle</b> outward.</li></ol><p>⚠️ <b>Only the white box!</b> The coloured ones turn it into a pancake 🥞. Pancake happened? ${UNDO()}, or type the same number in all 3 <b>Scale</b> boxes ${tSay('on the right','in Props')} (like 1.5, 1.5, 1.5).</p>`,ok:()=>tBalls().some(o=>Math.max(...o.scl)>1.25&&tRound(o)),good:'Big, round, majestic. 💪'},
+  {e:'🔎',h:"Make it chonky",b:()=>`<ol><li>Tap the ball (it gets an outline).</li><li>Tap <b>Scale</b>${tSay(' (or press <kbd>R</kbd>)','')}.</li><li>Drag the <b>white dot</b> (at the corner) outward. It grows the ball evenly.</li></ol><p>⚠️ <b>Only the white dot!</b> The coloured dots stretch one side and turn it into a pancake 🥞. Pancake happened? ${UNDO()}, or type the same number in all 3 <b>Scale</b> boxes ${tSay('on the right','in Props')} (like 1.5, 1.5, 1.5).</p>`,ok:()=>tBalls().some(o=>Math.max(...o.scl)>1.25&&tRound(o)),good:'Big, round, majestic. 💪'},
   {e:'⬆️',h:"Ball on ball action",b:()=>`<ol><li>Add another <b>Sphere</b>.</li><li>Tap <b>Move</b>${tSay(' (or <kbd>W</kbd>)','')}.</li><li>Drag the <b style="color:#2ca02c">green arrow</b> up until it sits <b>on top</b> of the big one.</li></ol><p>Spin around to check it's not secretly floating behind. Balls are sneaky.</p>`,ok:()=>{const b=tBalls();if(b.length<2)return false;const y=b.map(o=>o.pos[1]).sort((a,c)=>a-c);return y[y.length-1]-y[0]>.5},good:'Stacked! Gravity is impressed. ⛄'},
-  {e:'🙂',h:"Give it a head (it needs one)",b:()=>`<ol><li>Add one more <b>Sphere</b>.</li><li>Scale it <b>smaller</b> (white middle box!).</li><li>Move it to the very top.</li></ol>`,ok:()=>{const b=tBalls();if(b.length<3)return false;const y=b.map(o=>o.pos[1]).sort((a,c)=>a-c);return y[y.length-1]-y[0]>.6&&b.some(o=>Math.max(...o.scl)<1)},good:'It has a head! It can now think. Uh oh. 🥳'},
+  {e:'🙂',h:"Give it a head (it needs one)",b:()=>`<ol><li>Add one more <b>Sphere</b>.</li><li>Scale it <b>smaller</b> (drag the <b>white dot</b> inward!).</li><li>Move it to the very top.</li></ol>`,ok:()=>{const b=tBalls();if(b.length<3)return false;const y=b.map(o=>o.pos[1]).sort((a,c)=>a-c);return y[y.length-1]-y[0]>.6&&b.some(o=>Math.max(...o.scl)<1)},good:'It has a head! It can now think. Uh oh. 🥳'},
   {e:'🥕',h:"Carrot nose (not a beak)",b:()=>`<ol><li>Add a <b>Cone</b>.</li><li>Find <b>Colour</b> ${tSay('on the right','in <b>Props</b>')} and pick <b style="color:#e87a00">orange</b>.</li><li><b>Rotate</b> it so the point sticks out sideways.</li><li>Scale it small, Move it onto the face.</li></ol><p>👀 Look from the side. If it looks like a duck, it's too big. We have had incidents. 🦆</p>`,ok:()=>tNew().some(o=>o.type==='cone'&&(c=>c.r>.6&&c.g>.2&&c.g<.8&&c.b<.45)(tCol(o))),good:'A nose! It can smell you now. 🥕'},
   {e:'👁️',h:"Two eyes (not helicopter blades)",b:()=>`<ol><li>Add a <b>Sphere</b>, make it <b>tiny</b>, colour it <b>black</b>.</li><li>Move it onto the face.</li><li>Tap <b>Duplicate</b> and move the copy next to it.</li></ol><p>👀 Check from the side: eyes go <b>on</b> the face, not through the head. Keep them round, or your snowman takes off. 🚁</p>`,ok:()=>tBalls().filter(o=>(c=>c.r+c.g+c.b<.6)(tCol(o))).length>=2,good:'It sees you. It has always seen you. 👀'},
   {e:'🏆',h:"Snowman complete!",b:()=>`<p>You made a 3D model. Put it on your CV. ⛄✨</p><p style="font-size:17px">🧍 <b>Next challenge:</b> make an anatomically correct human. Every bone. Every muscle. Every atom. You have 10 minutes.</p><p class="jk" style="font-size:17px">…<b>JK 😂</b> Try the 🍄 Mushroom lesson next. Humans are hard. Even other humans struggle with them.</p><p><b>Extra credit:</b> a black Cylinder hat, stick arms, tiny button balls. Press <b>Save project</b> to keep it forever (or until you delete it).</p>`}
  ]},
  {e:'🍄',name:'Mushroom',desc:'A cute mushroom. Do not eat the 3D mushroom.',steps:[
-  {e:'🍄',h:"Mushroom time",b:()=>`<p>We're making a little red mushroom with white spots. Totally safe. It's made of maths.</p><p>New trick this time: the coloured Scale handles are <b>allowed</b>. Chaos permitted.</p>`},
-  {e:'🪵',h:"A stem",b:()=>`<ol><li>${ADD('Cylinder')}.</li><li>Tap <b>Scale</b> and use the <b>coloured</b> handles to make it <b>thinner</b> (red/blue) and <b>taller</b> (green).</li></ol>`,ok:()=>tAll('cyl').some(o=>o.scl[1]>Math.max(o.scl[0],o.scl[2])*1.2),good:'A stem! Stem-endous. 🪵'},
+  {e:'🍄',h:"Mushroom time",b:()=>`<p>We're making a little red mushroom with white spots. Totally safe. It's made of maths.</p><p>New trick this time: the <b>coloured</b> Scale dots are <b>allowed</b>. Chaos permitted.</p>`},
+  {e:'🪵',h:"A stem",b:()=>`<ol><li>${ADD('Cylinder')}.</li><li>Tap <b>Scale</b> and use the <b>coloured</b> dots to make it <b>thinner</b> (red/blue) and <b>taller</b> (green).</li></ol>`,ok:()=>tAll('cyl').some(o=>o.scl[1]>Math.max(o.scl[0],o.scl[2])*1.2),good:'A stem! Stem-endous. 🪵'},
   {e:'🎩',h:"A cap on top",b:()=>`<ol><li>${ADD('Dome')} (it's in the <b>More</b> row).</li><li>Scale it wider than the stem.</li><li>Move it up so it sits on the stem like a hat.</li></ol>`,ok:()=>{const s=tAll('cyl')[0],d=tAll('dome').concat(tAll('sphere'));return !!s&&d.some(o=>o.pos[1]>s.pos[1]+.2)},good:'Hat acquired. Very fashionable. 🎩'},
   {e:'🔴',h:"Paint it red",b:()=>`<ol><li>Tap the cap.</li><li>${tSay('On the right','In <b>Props</b>')}, tap <b>Colour</b> and pick a bold <b style="color:#d81e1e">red</b>.</li></ol>`,ok:()=>tAll('dome').concat(tAll('sphere')).some(o=>(c=>c.r>.6&&c.g<.35&&c.b<.35)(tCol(o))),good:'Red! Now it looks dangerous AND cute. 🔴'},
-  {e:'⚪',h:"Spots!",b:()=>`<ol><li>Add a <b>Sphere</b>, make it tiny (white box), keep it white.</li><li>Stick it on the cap.</li><li><b>Duplicate</b> it and place more spots. At least 3!</li></ol>`,ok:()=>tBalls().filter(o=>Math.max(...o.scl)<.5&&tWhite(o)).length>=3,good:'Spotty! Peak mushroom. 🍄'},
+  {e:'⚪',h:"Spots!",b:()=>`<ol><li>Add a <b>Sphere</b>, make it tiny (white dot), keep it white.</li><li>Stick it on the cap.</li><li><b>Duplicate</b> it and place more spots. At least 3!</li></ol>`,ok:()=>tBalls().filter(o=>Math.max(...o.scl)<.5&&tWhite(o)).length>=3,good:'Spotty! Peak mushroom. 🍄'},
   {e:'🏆',h:"Mushroom complete!",b:()=>`<p>Gorgeous fungus. 10/10. Mario would be proud.</p><p>Try: a tiny door in the stem to make it a mushroom house. 🏠</p>`}
  ]},
  {e:'🏠',name:'Tiny house',desc:'Walls, a roof, a door. Real estate is easy here.',steps:[

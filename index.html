@@ -73,6 +73,8 @@ footer{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padd
 .cdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
 #cbbar{position:fixed;top:64px;right:10px;z-index:8;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:60vw;pointer-events:none}
 #cbbar[hidden]{display:none}
+#upbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--panel);border:2px solid var(--acc);border-radius:12px;padding:8px 12px;box-shadow:0 8px 30px rgba(0,0,0,.35);max-width:calc(100vw - 20px);font-size:14px}
+#upbar[hidden]{display:none}
 #cbbar span,#cbbar button{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:12px;color:inherit}
 #cbbar button{pointer-events:auto;cursor:pointer}
 #lmodal .tools input{flex:1;min-width:120px;width:auto;text-transform:uppercase;letter-spacing:.08em}
@@ -305,6 +307,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
  </div>
 </div>
 <div id="cbbar" hidden></div>
+<div id="upbar" hidden><span>✨ <b>miniblender got an update!</b> <span id="upnote" class="mut"></span></span><button class="b pri" data-cmd="upgo" id="upgo">Update</button><button class="b" data-cmd="uplater">Later</button></div>
 <input type="file" id="fOpen" accept=".json,application/json" hidden>
 <input type="file" id="fImp" accept=".obj" hidden>
 
@@ -2613,6 +2616,26 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
  if(r){$('#cmodal').hidden=false;cbRender();cbJoin(r,false,false)}
  else cbClient().catch(()=>{}); // quietly go online so the Collab button shows who's around
 },1200);
+
+/* ---------- update banner: checks the live page for a newer build ---------- */
+const MB_VER='2026.12.03.2',MB_NOTE='Update banner: you get told when miniblender updates';
+const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
+let updSeen='';
+async function checkUpdate(){
+ let got=null;
+ for(const u of [location.pathname+'?upd='+Date.now(),'https://raw.githubusercontent.com/nugget-0/miniblender/main/index.html?'+Date.now()]){
+  try{const r=await fetch(u,{cache:'no-store'});if(!r.ok)continue;got=verOf(await r.text());if(got)break}catch(e){}
+ }
+ if(!got||got.v<=MB_VER||got.v===updSeen)return;
+ $('#upnote').textContent=got.note?'New: '+got.note:'';$('#upbar').hidden=false;
+ $('#upbar').dataset.v=got.v;
+}
+Object.assign(CMD,{
+ upgo:async()=>{$('#upgo').textContent='Updating…';try{await flushSave()}catch(e){}location.reload()},
+ uplater:()=>{updSeen=$('#upbar').dataset.v||'';$('#upbar').hidden=true}
+});
+setTimeout(checkUpdate,8000);setInterval(checkUpdate,4*60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 
 /* ---------- Animator: keyframes per part/group, saved with the project and exported in the model JSON ---------- */
 let animSpd=1,animOn=false,curAnim=null,animT=0,playing=false,lastTS=0,autoKey=true;

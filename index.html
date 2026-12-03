@@ -163,6 +163,11 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 #tut h3{margin:6px 0 4px;font-size:20px}#tut .big{font-size:38px;line-height:1}#tut ol{margin:6px 0;padding-left:22px}#tut li{margin:3px 0}
 #tut .ok{background:#e3f7e6;border:2px solid #5cc46b;border-radius:10px;padding:6px 10px;margin-top:8px;font-weight:700;color:#1e6b2a}
 #tut .wait{background:#fff3d6;border-radius:10px;padding:6px 10px;margin-top:8px;color:#7a5a12}
+body.phone #tut{position:fixed;left:6px;right:6px;top:6px;width:auto;max-height:30dvh;overflow:auto;padding:6px 9px;font-size:13px;line-height:1.3;border-width:2px;border-radius:12px;transition:opacity .15s}
+body.phone #tut .big{display:none}body.phone #tut h3{font-size:15px;margin:2px 0}body.phone #tut p{margin:3px 0}body.phone #tut ol{margin:2px 0;padding-left:18px}body.phone #tut li{margin:1px 0}
+body.phone #tut .ok,body.phone #tut .wait{padding:4px 8px;margin-top:4px}body.phone #tut .why{font-size:12.5px}
+body.phone #tut .tb{margin-top:5px;position:sticky;bottom:-6px;background:#fffaf0;padding:3px 0}body.phone #tut .tb .b,body.phone #tut .th .b{padding:3px 8px;font-size:12px;min-height:0;height:auto}
+#tut.peek{opacity:.12;pointer-events:none}
 #tut .why{margin-top:4px;font-size:14px;color:#5a4210}#tut .why:empty{display:none}
 .tglow{animation:tglow 1s ease-in-out infinite;outline:3px solid #ffb547!important;outline-offset:1px;position:relative;z-index:1}@keyframes tglow{50%{outline-color:rgba(255,181,71,.25);transform:scale(1.06)}}
 #tut .tb{display:flex;gap:6px;justify-content:flex-end;margin-top:10px}#tut.min #tutBody,#tut.min .tb{display:none}
@@ -2620,7 +2625,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.03.3',MB_NOTE='Lessons got easier: live hints, glowing buttons and a 🪄 Show me button';
+const MB_VER='2026.12.03.4',MB_NOTE='Lessons on phones are smaller and fade away while you touch the model';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -2978,6 +2983,8 @@ const TFIX={
    animT=r4(a.len*.75);applyPose();N(o.id).position.x+=2;addKey([o.id]);animT=0;applyPose();updTime()}},
  "Press Play":{hl:'[data-cmd=aplay]',why:()=>'Press the glowing <b>Play</b> button at the bottom.',demo:()=>{if(!playing)togglePlay()}}
 };
+vp.addEventListener('pointerdown',()=>{if(phone&&TUT.on)$('#tut').classList.add('peek')});
+for(const ev of ['pointerup','pointercancel'])addEventListener(ev,()=>$('#tut').classList.remove('peek'));
 function tGlow(sel){document.querySelectorAll('.tglow').forEach(e=>e.classList.remove('tglow'));if(sel)document.querySelectorAll(sel).forEach(e=>e.classList.add('tglow'))}
 function tWhy(){if(TUT.L==null)return '';const st=TSTEPS[TUT.i],X=TFIX[st.h];if(!X||!st.ok||st.ok())return '';try{return X.why()}catch(e){return ''}}
 const tDone=()=>{try{return JSON.parse(localStorage.getItem('nm_tut_done')||'[]')}catch(e){return[]}};

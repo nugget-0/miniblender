@@ -64,8 +64,17 @@ select{font:inherit;color:inherit;background:var(--in);border:1px solid var(--li
 .tools{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
 footer{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padding:5px 12px;font-size:12px;color:var(--mut);background:var(--panel);border-top:1px solid var(--line)}
 #msg{color:var(--acc);font-weight:600}
-#modal,#pmodal,#lmodal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:9}
-#modal[hidden],#pmodal[hidden],#lmodal[hidden]{display:none}
+#modal,#pmodal,#lmodal,#cmodal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:9}
+#modal[hidden],#pmodal[hidden],#lmodal[hidden],#cmodal[hidden]{display:none}
+#cmodal .tools input:not([type]){flex:1;min-width:120px;width:auto}
+#cjoin{text-transform:uppercase;letter-spacing:.08em}
+.clist{list-style:none;padding:0;margin:8px 0}
+.clist li{padding:7px 10px;border:1px solid var(--line);border-radius:9px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+#cbbar{position:fixed;top:64px;right:10px;z-index:8;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:60vw;pointer-events:none}
+#cbbar[hidden]{display:none}
+#cbbar span,#cbbar button{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:12px;color:inherit}
+#cbbar button{pointer-events:auto;cursor:pointer}
 #lmodal .tools input{flex:1;min-width:120px;width:auto;text-transform:uppercase;letter-spacing:.08em}
 /* animator timeline */
 #anim{position:absolute;left:8px;right:8px;bottom:8px;background:color-mix(in srgb,var(--panel) 95%,transparent);border:1px solid var(--line);border-radius:12px;padding:8px 10px;z-index:3;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
@@ -184,7 +193,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
   <button class="b" data-cmd="vpersp">3D</button><button class="b" data-cmd="vtop">Top</button><button class="b" data-cmd="vfront">Front</button><button class="b" data-cmd="vright">Side</button><button class="b" data-cmd="focus">Focus<kbd>F</kbd></button><label class="b" title="Background colour" style="display:inline-flex;align-items:center;gap:6px">BG <input type="color" id="bgCol" value="#2b2d33" style="width:26px;height:20px;padding:0;border:0;background:none;cursor:pointer"></label><button class="b" data-cmd="bgreset" title="Default background">BG reset</button><button class="b on" data-cmd="grid">Grid</button><button class="b on" data-cmd="axes">Axes</button><button class="b on" data-cmd="pivdot">Pivot dot</button><button class="b on" data-cmd="airshow">Air</button><button class="b" data-cmd="wireall">Wire</button><button class="b" data-cmd="phone">Phone mode</button><button class="b" data-cmd="glowfx">Glow</button>
  </div>
  <div class="grp"><small>File</small>
-  <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Send to device</button><button class="b pri" data-cmd="expjson">Export JSON</button><button class="b" data-cmd="export">Export…</button><button class="b" data-cmd="import">Import OBJ</button><button class="b" data-cmd="save">Save project</button><button class="b" data-cmd="open">Open project</button><button class="b" data-cmd="new">New project</button><button class="b pri" data-cmd="learn">🎓 Learn 3D</button>
+  <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Send to device</button><button class="b" data-cmd="collab">Collab</button><button class="b pri" data-cmd="expjson">Export JSON</button><button class="b" data-cmd="export">Export…</button><button class="b" data-cmd="import">Import OBJ</button><button class="b" data-cmd="save">Save project</button><button class="b" data-cmd="open">Open project</button><button class="b" data-cmd="new">New project</button><button class="b pri" data-cmd="learn">🎓 Learn 3D</button>
  </div>
 </header>
 
@@ -233,7 +242,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
  <button class="b" data-cmd="move">Move</button><button class="b" data-cmd="rotate">Rotate</button><button class="b" data-cmd="scale">Scale</button><button class="b" data-cmd="pivot">Pivot</button><button class="b" data-cmd="round">Round</button><button class="b" data-cmd="edit">Verts</button><span class="sep"></span>
  <button class="b" data-ph="multi">Multi</button><button class="b" data-cmd="box">Box</button><button class="b" data-cmd="group">Group</button><button class="b" data-cmd="deep">Ungrouped</button><button class="b" data-cmd="animate">Anim</button><button class="b on" data-cmd="airshow">Air</button><span class="sep"></span>
  <button class="b" data-cmd="undo">Undo</button><button class="b" data-cmd="redo">Redo</button><button class="b" data-cmd="dup">Copy</button><button class="b" data-cmd="del">Delete</button><button class="b" data-cmd="focus">Focus</button><span class="sep"></span>
- <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Link</button><button class="b pri" data-cmd="expjson">Export</button><button class="b" data-cmd="phone">PC mode</button>
+ <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Link</button><button class="b" data-cmd="collab">Collab</button><button class="b pri" data-cmd="expjson">Export</button><button class="b" data-cmd="phone">PC mode</button>
 </nav>
 </div>
 
@@ -275,6 +284,27 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
   <div class="tools"><button class="b pri" data-cmd="lsend">Send this project</button><button class="b" data-cmd="ldisc">Disconnect</button><button class="b" data-cmd="lclose">Close</button></div>
  </div>
 </div>
+<div id="cmodal" hidden>
+ <div class="card">
+  <h3>Collab: build together</h3>
+  <p class="mut">Everyone in a room edits the same model live, and you can talk with voice chat. Rooms go through HiveMQ, locked with the room code. Public rooms show up for anyone online; private ones need the invite link.</p>
+  <div class="tools"><input id="cname" maxlength="20" placeholder="Your name" autocomplete="off" aria-label="Your name"></div>
+  <p class="mut" id="cstat">Not connected</p>
+  <div id="croom" hidden>
+   <div class="tools"><b id="ccode"></b><button class="b" data-cmd="cshare">Copy invite link</button><button class="b pri" data-cmd="cvoice" id="cvbtn">Join voice</button><button class="b" data-cmd="cmute" id="cmbtn" hidden>Mute</button><button class="b" data-cmd="cleave">Leave room</button></div>
+   <ul id="cpeople" class="clist"></ul>
+  </div>
+  <div id="cnew">
+   <div class="tools"><button class="b pri" data-cmd="cquick">Quick join</button><button class="b" data-cmd="cmake">New room with this model</button><button class="b" data-cmd="cmake0">New empty room</button></div>
+   <label class="chk"><input type="checkbox" id="cpub" checked> Public room (anyone online can see and join it)</label>
+   <div class="tools"><input id="cjoin" placeholder="Room code" maxlength="12" autocomplete="off" aria-label="Room code"><button class="b" data-cmd="cjoinbtn">Join</button></div>
+  </div>
+  <b>Online now</b>
+  <ul id="clobby" class="clist"></ul>
+  <div class="tools"><button class="b" data-cmd="cclose">Close</button></div>
+ </div>
+</div>
+<div id="cbbar" hidden></div>
 <input type="file" id="fOpen" accept=".json,application/json" hidden>
 <input type="file" id="fImp" accept=".obj" hidden>
 
@@ -2323,6 +2353,266 @@ async function lkSend(){
 $('#lmodal').addEventListener('click',e=>{if(e.target.id==='lmodal')$('#lmodal').hidden=true});
 $('#lcode').addEventListener('keydown',e=>{if(e.key==='Enter')lkConnect()});
 addEventListener('pagehide',()=>lkDisconnect(false));
+
+/* ---------- Collab: build together live through HiveMQ (room code = AES key), plus WebRTC voice chat ---------- */
+const CB={client:null,code:'',pub:true,key:null,base:null,id:LK.dev+Math.random().toString(36).slice(2,5),joined:0,ready:false,peers:new Map(),lobby:new Map(),prev:new Map(),prevA:'',rx:{},pend:[],q:Promise.resolve(),rq:Promise.resolve(),hiT:0,waitT:0,syncT:0,selT:0,lastSel:null,dirty:false,applying:false,band:0,stream:null,voice:false,muted:false,pcs:new Map(),marks:new Map()};
+const CB_LOBBY='miniblender/v1/lobby';
+const CB_ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
+const cbColor=id=>{let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))%360;return `hsl(${h},75%,58%)`};
+function cbName(){let n='';try{n=localStorage.getItem('mb-collab-name')||''}catch(e){}return n||('Builder '+CB.id.slice(0,3).toUpperCase())}
+const cbMe=()=>({name:cbName(),joined:CB.joined,ready:CB.ready,voice:CB.voice,sel});
+function cbStat(t){$('#cstat').textContent=t}
+function cbCode(){const a='ABCDEFGHJKMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(6));return [...r].map(x=>a[x%a.length]).join('')}
+async function cbClient(){
+ if(CB.client)return CB.client;
+ if(!window.crypto||!crypto.subtle){cbStat('Collab needs https');throw new Error('https')}
+ await loadMqtt();
+ if(CB.client)return CB.client;
+ const c=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mb_'+CB.id+'_'+Math.random().toString(36).slice(2,5),clean:true,connectTimeout:10000,reconnectPeriod:4000,keepalive:30});
+ CB.client=c;
+ c.on('connect',()=>{c.subscribe(CB_LOBBY,{qos:0});if(CB.base)c.subscribe(CB.base+'/#',{qos:1});cbHi(true);if(!CB.code)cbStat('Online. Join a room or make one.');cbRender()});
+ c.on('reconnect',()=>cbStat('Reconnecting…'));
+ c.on('error',()=>cbStat("Can't reach HiveMQ right now. (Inside Claude's preview this is blocked. Use miniblender.vercel.app.)"));
+ c.on('message',(t,buf)=>{let m;try{m=JSON.parse(buf.toString())}catch(e){return}if(!m||m.f===CB.id)return;
+  if(t===CB_LOBBY)cbLobbyMsg(m);else if(CB.base&&t.startsWith(CB.base+'/'))cbRoomRaw(m)});
+ clearInterval(CB.hiT);CB.hiT=setInterval(()=>{cbHi(false);cbPrune();cbRender()},15000);
+ return c;
+}
+function cbHi(fresh){
+ const c=CB.client;if(!c||!c.connected)return;
+ c.publish(CB_LOBBY,JSON.stringify({f:CB.id,t:'hi',fresh:fresh?1:0,name:cbName(),room:CB.pub?CB.code:'',inRoom:CB.code?1:0,n:CB.code?CB.peers.size+1:0}));
+ if(CB.code)cbSend({t:'hi',again:CB.ready?1:0,...cbMe()});
+}
+function cbPrune(){const now=Date.now();for(const [k,p] of CB.lobby)if(now-p.seen>45000)CB.lobby.delete(k);for(const [k,p] of CB.peers)if(now-p.seen>45000)cbGone(k)}
+function cbLobbyMsg(m){
+ if(m.t==='bye'){CB.lobby.delete(m.f);cbRender();return}
+ if(m.t!=='hi')return;
+ CB.lobby.set(m.f,{name:String(m.name||'Someone').slice(0,24),room:String(m.room||'').replace(/[^A-Z0-9]/g,'').slice(0,12),inRoom:!!m.inRoom,n:m.n|0,seen:Date.now()});
+ if(m.fresh&&CB.client&&CB.client.connected)CB.client.publish(CB_LOBBY,JSON.stringify({f:CB.id,t:'hi',name:cbName(),room:CB.pub?CB.code:'',inRoom:CB.code?1:0,n:CB.code?CB.peers.size+1:0}));
+ cbRender();
+}
+async function cbEnc(obj,key){const iv=crypto.getRandomValues(new Uint8Array(12));let raw=new TextEncoder().encode(JSON.stringify(obj)),z=0;
+ if(raw.length>8000&&window.CompressionStream){raw=await gz(raw,true);z=1}
+ const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,raw)),all=new Uint8Array(13+ct.length);all[0]=z;all.set(iv,1);all.set(ct,13);return b64(all)}
+async function cbDec(str,key){const all=unb64(str);let pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:all.slice(1,13)},key,all.slice(13)));if(all[0]===1)pt=await gz(pt,false);return JSON.parse(new TextDecoder().decode(pt))}
+function cbSend(obj){
+ const key=CB.key,base=CB.base;if(!key||!base)return;
+ CB.q=CB.q.then(async()=>{
+  const c=CB.client;if(!c||!c.connected)return;
+  const d=await cbEnc(obj,key),CH=60000;
+  if(d.length<=CH){c.publish(base+'/m',JSON.stringify({f:CB.id,d}),{qos:1});return}
+  const mid=Math.random().toString(36).slice(2,9),n=Math.ceil(d.length/CH);
+  for(let i=0;i<n;i++){c.publish(base+'/m',JSON.stringify({f:CB.id,m:mid,i,n,d:d.slice(i*CH,(i+1)*CH)}),{qos:1});await sleep(40)}
+ }).catch(()=>{});
+}
+function cbRoomRaw(m){
+ if(m.bye){cbGone(m.f);cbRender();return}
+ let d=m.d;if(typeof d!=='string')return;
+ if(m.m){const k=m.f+'/'+m.m,R=CB.rx[k]||(CB.rx[k]={parts:new Array(m.n|0),got:0});if(R.parts[m.i]==null){R.parts[m.i]=d;R.got++}if(R.got<R.parts.length)return;delete CB.rx[k];d=R.parts.join('')}
+ const key=CB.key;
+ CB.rq=CB.rq.then(async()=>{let o;try{o=await cbDec(d,key)}catch(e){return}if(key!==CB.key)return;await cbRoomMsg(m.f,o)}).catch(()=>{});
+}
+async function cbRoomMsg(f,m){
+ if(m.t==='bye'){cbGone(f);cbRender();return}
+ const known=CB.peers.has(f);let p=CB.peers.get(f);
+ if(!p){p={name:'Someone',joined:Date.now(),ready:false,voice:false,sel:null,seen:0};CB.peers.set(f,p)}
+ p.seen=Date.now();
+ if(m.t==='hi'||m.t==='here'){
+  p.name=String(m.name||'Someone').slice(0,24);p.joined=+m.joined||p.joined;p.ready=!!m.ready;p.sel=m.sel??null;p.voice=!!m.voice;
+  if(!known)toast(p.name+' joined the room');
+  if(m.t==='hi'&&!m.again){cbSend({t:'here',...cbMe()});if(CB.ready&&cbOldest())cbSendFull(f)}
+  cbMarks();cbRender();return;
+ }
+ if(m.t==='need'){if(CB.ready&&cbOldest())cbSendFull(f);return}
+ if(m.t==='full'){if(m.to===CB.id&&!CB.ready&&typeof m.data==='string')await cbLoadRoom(m.data);return}
+ if(m.t==='sel'){p.sel=m.sel??null;cbMarks();cbRender();return}
+ if(m.t==='vjoin'||m.t==='vleave'||m.t==='rtc'){try{await cbRtc(f,m)}catch(e){}return}
+ if(m.t==='up'||m.t==='del'||m.t==='anims'){if(!CB.ready)return;CB.pend.push(m);cbFlush()}
+}
+const cbOldest=()=>![...CB.peers.values()].some(p=>p.ready&&p.joined<CB.joined);
+function cbSendFull(to){cbSend({t:'full',to,data:last||snap()})}
+function cbBand(){CB.band=(100+Math.floor(Math.random()*9000))*100000;let mx=CB.band;for(const o of objs)if(o.id>=CB.band&&o.id<CB.band+100000)mx=Math.max(mx,o.id+1);nid=mx}
+function cbSnapPrev(){CB.prev=new Map(objs.map(o=>[o.id,JSON.stringify(o)]));CB.prevA=JSON.stringify(anims)}
+async function cbLoadRoom(data){
+ CB.applying=true;
+ try{JSON.parse(data);await openAsProject('Collab '+CB.code,data)}catch(e){CB.applying=false;return}
+ cbBand();CB.ready=true;CB.proj=curProj;cbSnapPrev();last=snap();CB.applying=false;
+ cbSend({t:'here',...cbMe()});cbHi(false);
+ cbStat('In room '+CB.code+'. Synced! Everything you change shows up for everyone.');toast('Synced with the room');cbRender();
+}
+function cbBecomeHost(){
+ if(!CB.code||CB.ready)return;
+ cbBand();CB.ready=true;CB.proj=curProj;cbSnapPrev();cbSend({t:'here',...cbMe()});cbHi(false);
+ cbStat('Room '+CB.code+' is open. Your current model is the room\'s model. Send people the invite link!');cbRender();
+}
+function cbWait(n){clearTimeout(CB.waitT);CB.waitT=setTimeout(()=>{
+ if(!CB.code||CB.ready)return;
+ if(!CB.client||!CB.client.connected)return cbWait(n);
+ const others=[...CB.peers.values()].some(p=>p.ready);
+ if(!others&&n>=1)return cbBecomeHost();
+ if(others){cbSend({t:'need'});if(n===3)cbStat('Still waiting for the room to send the model…')}
+ cbWait(n+1);
+},3000)}
+async function cbJoin(code,pub,host){
+ code=String(code||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
+ if(code.length<4)return toast('Room codes need at least 4 letters');
+ if(CB.code===code)return toast('You are already in '+code);
+ cbLeave(false);
+ cbStat('Connecting…');
+ try{await cbClient()}catch(e){return cbStat("Couldn't load the MQTT library (offline?)")}
+ const key=await lkKey('collab:'+code),base=await lkTopic('collab:'+code);
+ CB.code=code;CB.pub=!!pub;CB.key=key;CB.base=base;CB.joined=Date.now();CB.ready=false;CB.peers.clear();CB.rx={};CB.pend=[];CB.lastSel=null;
+ if(CB.client.connected)CB.client.subscribe(base+'/#',{qos:1});
+ try{history.replaceState(null,'',location.pathname+'?room='+code)}catch(e){}
+ if(host)cbBecomeHost();
+ else{cbStat('Joining room '+code+'…');cbSend({t:'hi',...cbMe()});cbWait(0)}
+ cbHi(false);cbRender();
+}
+function cbLeave(say){
+ clearTimeout(CB.waitT);cbVoiceOff();
+ if(CB.code&&CB.client){try{if(CB.client.connected)CB.client.publish(CB.base+'/m',JSON.stringify({f:CB.id,bye:1}));CB.client.unsubscribe(CB.base+'/#')}catch(e){}}
+ CB.code='';CB.key=null;CB.base=null;CB.ready=false;CB.peers.clear();CB.prev.clear();CB.pend=[];CB.rx={};cbMarks();
+ try{if(/[?&]room=/.test(location.search))history.replaceState(null,'',location.pathname)}catch(e){}
+ if(say){cbStat('Left the room. Your copy is saved in Projects.');cbHi(false);cbRender()}
+}
+function cbGone(f){const p=CB.peers.get(f);if(!p)return;CB.peers.delete(f);cbPcClose(f);cbMarks();toast(p.name+' left the room')}
+
+/* sending your edits: every save point diffs the parts against what the room last saw */
+const _cbPersist=persist;persist=function(){_cbPersist();if(CB.code&&CB.ready&&!CB.applying){clearTimeout(CB.syncT);CB.syncT=setTimeout(cbSync,60)}};
+function cbSync(){
+ if(!CB.code||!CB.ready)return;
+ if(CB.proj!==curProj){cbLeave(true);toast('You opened another project, so you left the room');return}
+ const seen=new Set(),ups=[];let added=false;
+ for(const o of objs){seen.add(o.id);const s=JSON.stringify(o);if(CB.prev.get(o.id)!==s){if(!CB.prev.has(o.id))added=true;CB.prev.set(o.id,s);ups.push(o)}}
+ const dels=[...CB.prev.keys()].filter(id=>!seen.has(id));dels.forEach(id=>CB.prev.delete(id));
+ const order=added||dels.length?objs.map(o=>o.id):null;
+ if(dels.length)cbSend({t:'del',ids:dels});
+ if(ups.length)cbSend({t:'up',objs:ups,order});
+ const a=JSON.stringify(anims);if(a!==CB.prevA){CB.prevA=a;cbSend({t:'anims',anims})}
+}
+const _cbSelect=select;select=function(id,add){const r=_cbSelect(id,add);if(CB.code&&CB.ready){clearTimeout(CB.selT);CB.selT=setTimeout(()=>{if(CB.lastSel!==sel){CB.lastSel=sel;cbSend({t:'sel',sel})}},250)}return r};
+
+/* applying other people's edits (waits while you're dragging or in vertex edit) */
+const cbBusy=()=>edit||(tc&&tc.dragging);
+function cbFlush(){
+ if(!CB.pend.length||cbBusy())return;
+ CB.applying=true;
+ try{
+  for(const m of CB.pend.splice(0)){
+   if(m.t==='up'&&Array.isArray(m.objs)){
+    for(const o of m.objs){if(!o||typeof o.id!=='number')continue;const ex=objs.find(k=>k.id===o.id);
+     if(ex){for(const k of Object.keys(ex))delete ex[k];Object.assign(ex,o)}else objs.push(o);CB.prev.set(o.id,JSON.stringify(o))}
+    if(Array.isArray(m.order)){const pos=new Map(m.order.map((id,i)=>[id,i]));objs.sort((a,b)=>(pos.get(a.id)??1e9)-(pos.get(b.id)??1e9))}
+   }else if(m.t==='del'&&Array.isArray(m.ids)){const s=new Set(m.ids);objs=objs.filter(o=>!s.has(o.id));m.ids.forEach(id=>{CB.prev.delete(id);msel.delete(id)})}
+   else if(m.t==='anims'&&m.anims&&typeof m.anims==='object'){anims=m.anims;CB.prevA=JSON.stringify(anims);if(curAnim&&!anims[curAnim])curAnim=Object.keys(anims)[0]||null}
+  }
+  CB.dirty=true;
+ }finally{CB.applying=false}
+}
+function cbRedraw(){
+ CB.applying=true;
+ try{rebuildAll();if(animOn){renderAnimUI();applyPose()}if(sel!=null&&!cur())sel=null;select(sel);last=snap();persist();stats()}
+ finally{CB.applying=false}
+ cbMarks();
+}
+setInterval(()=>{
+ if(!CB.code)return;
+ if(CB.ready&&CB.proj!==curProj){cbLeave(true);toast('You opened another project, so you left the room');return}
+ cbFlush();
+ if(CB.dirty&&!cbBusy()){CB.dirty=false;cbRedraw()}
+ for(const [f,h] of CB.marks){const p=CB.peers.get(f),m=p&&p.sel!=null&&N(p.sel);if(!m||h.object!==m){cbMarks();break}h.update()}
+},150);
+function cbMarks(){
+ for(const h of CB.marks.values()){scene.remove(h);h.geometry.dispose()}CB.marks.clear();
+ if(!CB.code)return;
+ for(const [f,p] of CB.peers){const m=p.sel!=null&&N(p.sel);if(!m)continue;const h=new THREE.BoxHelper(m,new THREE.Color(cbColor(f)));scene.add(h);CB.marks.set(f,h)}
+}
+
+/* voice chat: WebRTC mesh, signalled through the encrypted room */
+async function cbVoice(){
+ if(CB.voice)return cbVoiceOff();
+ if(!CB.code||!CB.ready)return toast('Join a room first');
+ if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('This browser can\'t do voice chat');
+ try{CB.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){return toast('Microphone blocked. Allow it in your browser to talk.')}
+ CB.voice=true;CB.muted=false;cbSend({t:'vjoin'});cbSend({t:'here',...cbMe()});
+ toast('Voice on');cbRender();
+}
+function cbVoiceOff(){
+ if(!CB.voice)return;CB.voice=false;
+ for(const f of [...CB.pcs.keys()])cbPcClose(f);
+ if(CB.stream){CB.stream.getTracks().forEach(t=>t.stop());CB.stream=null}
+ if(CB.code){cbSend({t:'vleave'});cbSend({t:'here',...cbMe()})}
+ cbRender();
+}
+function cbMute(){if(!CB.stream)return;CB.muted=!CB.muted;CB.stream.getAudioTracks().forEach(t=>t.enabled=!CB.muted);toast(CB.muted?'Muted':'Unmuted');cbRender()}
+function cbPc(f){
+ let P=CB.pcs.get(f);if(P)return P;
+ const pc=new RTCPeerConnection(CB_ICE);P={pc,q:[],el:null,ok:false};CB.pcs.set(f,P);
+ CB.stream.getTracks().forEach(t=>pc.addTrack(t,CB.stream));
+ pc.onicecandidate=e=>{if(e.candidate)cbSend({t:'rtc',to:f,ice:e.candidate.toJSON()})};
+ pc.ontrack=e=>{if(!P.el){P.el=document.createElement('audio');P.el.autoplay=true;P.el.setAttribute('playsinline','');document.body.appendChild(P.el)}P.el.srcObject=e.streams[0]||new MediaStream([e.track]);P.el.play().catch(()=>toast('Tap anywhere to hear voice chat'))};
+ pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'){const p=CB.peers.get(f);toast("Voice can't reach "+(p?p.name:'someone')+' (their network blocks it)');cbPcClose(f)}cbRender()};
+ return P;
+}
+function cbPcClose(f){const P=CB.pcs.get(f);if(!P)return;try{P.pc.close()}catch(e){}if(P.el){P.el.srcObject=null;P.el.remove()}CB.pcs.delete(f)}
+async function cbIceFlush(P){P.ok=true;for(const c of P.q.splice(0))P.pc.addIceCandidate(c).catch(()=>{})}
+async function cbRtc(f,m){
+ const p=CB.peers.get(f);
+ if(m.t==='vjoin'){if(p)p.voice=true;if(CB.voice){cbPcClose(f);const P=cbPc(f);await P.pc.setLocalDescription(await P.pc.createOffer());cbSend({t:'rtc',to:f,sdp:P.pc.localDescription.toJSON()})}cbRender();return}
+ if(m.t==='vleave'){if(p)p.voice=false;cbPcClose(f);cbRender();return}
+ if(m.to!==CB.id||!CB.voice)return;
+ if(m.sdp&&m.sdp.type==='offer'){cbPcClose(f);const P=cbPc(f);await P.pc.setRemoteDescription(m.sdp);await P.pc.setLocalDescription(await P.pc.createAnswer());cbSend({t:'rtc',to:f,sdp:P.pc.localDescription.toJSON()});cbIceFlush(P)}
+ else if(m.sdp&&m.sdp.type==='answer'){const P=CB.pcs.get(f);if(!P)return;await P.pc.setRemoteDescription(m.sdp);cbIceFlush(P)}
+ else if(m.ice){const P=CB.pcs.get(f);if(!P)return;if(P.ok)P.pc.addIceCandidate(m.ice).catch(()=>{});else P.q.push(m.ice)}
+}
+document.addEventListener('pointerdown',()=>{for(const P of CB.pcs.values())if(P.el&&P.el.paused)P.el.play().catch(()=>{})});
+
+/* panel + presence bar */
+function cbRender(){
+ const nm=$('#cname');if(nm&&document.activeElement!==nm)nm.value=cbName();
+ const now=Date.now(),lob=[...CB.lobby.entries()].filter(([,p])=>now-p.seen<45000);
+ document.querySelectorAll('[data-cmd="collab"]').forEach(b=>b.textContent='Collab'+(lob.length?' · '+lob.length+' online':''));
+ $('#croom').hidden=!CB.code;$('#cnew').hidden=!!CB.code;
+ if(CB.code){
+  $('#ccode').textContent='Room '+CB.code+(CB.pub?' (public)':' (private)');
+  $('#cvbtn').textContent=CB.voice?'Leave voice':'Join voice';$('#cmbtn').hidden=!CB.voice;$('#cmbtn').textContent=CB.muted?'Unmute':'Mute';
+  const part=id=>{const o=id!=null&&objs.find(k=>k.id===id);return o?' · editing <b>'+esc(o.name||'a part')+'</b>':''};
+  const row=(f,p,me)=>{const pc=CB.pcs.get(f),vs=p.voice?(me?(CB.muted?' 🔇':' 🎙️'):(pc&&pc.pc.connectionState==='connected'?' 🔊':' 🎙️…')):'';
+   return `<li><span><i class="cdot" style="background:${cbColor(f)}"></i>${esc(p.name)}${me?' (you)':''}${vs}<span class="mut">${part(p.sel)}</span></span>${p.ready||me?'':'<span class="mut">syncing…</span>'}</li>`};
+  $('#cpeople').innerHTML=row(CB.id,{...cbMe()},true)+[...CB.peers].map(([f,p])=>row(f,p,false)).join('');
+ }
+ const rooms=new Map(),idle=[];
+ for(const [f,p] of lob){if(p.room&&p.room!==CB.code){if(!rooms.has(p.room))rooms.set(p.room,[]);rooms.get(p.room).push(p.name)}else if(!p.inRoom)idle.push(p.name)}
+ $('#clobby').innerHTML=[...rooms].map(([r,ns])=>`<li><span><b>${esc(r)}</b> <span class="mut">${esc(ns.join(', '))}</span></span><button class="b pri" data-room="${esc(r)}">Join</button></li>`).join('')
+  +(idle.length?`<li><span class="mut">Looking around: ${esc(idle.join(', '))}</span></li>`:'')
+  +(!rooms.size&&!idle.length?`<li class="mut">${CB.client&&CB.client.connected?'Nobody else online right now. Make a room and send the link!':'Connecting…'}</li>`:'');
+ const bar=$('#cbbar');bar.hidden=!CB.code;
+ if(CB.code)bar.innerHTML=`<span><i class="cdot" style="background:${cbColor(CB.id)}"></i>You${CB.voice?(CB.muted?' 🔇':' 🎙️'):''}</span>`+[...CB.peers].map(([f,p])=>`<span><i class="cdot" style="background:${cbColor(f)}"></i>${esc(p.name)}${p.voice?' 🎙️':''}</span>`).join('')
+  +(CB.voice?`<button data-cmd="cmute">${CB.muted?'Unmute':'Mute'}</button>`:'')+`<button data-cmd="collab">Room ${esc(CB.code)}</button>`;
+}
+Object.assign(CMD,{
+ collab:()=>{$('#cmodal').hidden=false;cbRender();cbClient().catch(()=>cbStat("Couldn't load the MQTT library (offline?)"))},
+ cclose:()=>{$('#cmodal').hidden=true},
+ cleave:()=>cbLeave(true),
+ cvoice:cbVoice,cmute:cbMute,
+ cshare:async()=>{if(!CB.code)return;const url=location.origin+location.pathname+'?room='+CB.code;try{await navigator.clipboard.writeText(url);toast('Invite link copied')}catch(e){cbStat('Invite link: '+url)}},
+ cmake:()=>cbJoin(cbCode(),$('#cpub').checked,true),
+ cmake0:async()=>{const code=cbCode();if(IDB.db)await newProject('Collab '+code);cbJoin(code,$('#cpub').checked,true)},
+ cjoinbtn:()=>cbJoin($('#cjoin').value,false,false),
+ cquick:async()=>{try{await cbClient()}catch(e){return}
+  const now=Date.now(),cnt=new Map();for(const p of CB.lobby.values())if(p.room&&now-p.seen<45000)cnt.set(p.room,(cnt.get(p.room)||0)+1);
+  const best=[...cnt].sort((a,b)=>b[1]-a[1])[0];
+  if(best)cbJoin(best[0],true,false);else{toast('No public rooms yet, so you made one!');cbJoin(cbCode(),true,true)}}
+});
+$('#cmodal').addEventListener('click',e=>{if(e.target.id==='cmodal')$('#cmodal').hidden=true;const r=e.target.closest('[data-room]');if(r)cbJoin(r.dataset.room,true,false)});
+$('#cjoin').addEventListener('keydown',e=>{if(e.key==='Enter')CMD.cjoinbtn()});
+$('#cname').addEventListener('input',e=>{try{localStorage.setItem('mb-collab-name',e.target.value.trim().slice(0,20))}catch(_){}});
+$('#cname').addEventListener('change',()=>{cbHi(false);if(CB.code&&CB.ready)cbSend({t:'here',...cbMe()});cbRender()});
+addEventListener('pagehide',()=>{const c=CB.client;if(!c||!c.connected)return;try{c.publish(CB_LOBBY,JSON.stringify({f:CB.id,t:'bye'}));if(CB.base)c.publish(CB.base+'/m',JSON.stringify({f:CB.id,bye:1}))}catch(e){}});
+setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
+ if(r){$('#cmodal').hidden=false;cbRender();cbJoin(r,false,false)}
+ else cbClient().catch(()=>{}); // quietly go online so the Collab button shows who's around
+},1200);
 
 /* ---------- Animator: keyframes per part/group, saved with the project and exported in the model JSON ---------- */
 let animSpd=1,animOn=false,curAnim=null,animT=0,playing=false,lastTS=0,autoKey=true;

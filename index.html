@@ -163,6 +163,8 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 #tut h3{margin:6px 0 4px;font-size:20px}#tut .big{font-size:38px;line-height:1}#tut ol{margin:6px 0;padding-left:22px}#tut li{margin:3px 0}
 #tut .ok{background:#e3f7e6;border:2px solid #5cc46b;border-radius:10px;padding:6px 10px;margin-top:8px;font-weight:700;color:#1e6b2a}
 #tut .wait{background:#fff3d6;border-radius:10px;padding:6px 10px;margin-top:8px;color:#7a5a12}
+#tut .why{margin-top:4px;font-size:14px;color:#5a4210}#tut .why:empty{display:none}
+.tglow{animation:tglow 1s ease-in-out infinite;outline:3px solid #ffb547!important;outline-offset:1px;position:relative;z-index:1}@keyframes tglow{50%{outline-color:rgba(255,181,71,.25);transform:scale(1.06)}}
 #tut .tb{display:flex;gap:6px;justify-content:flex-end;margin-top:10px}#tut.min #tutBody,#tut.min .tb{display:none}
 #tut kbd{background:#fff;border:1px solid #d8c49a;border-radius:4px;padding:0 4px;font-size:12px}
 </style>
@@ -213,7 +215,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 <main id="vp"><div id="hint">Object mode</div>
 <div id="tut" hidden role="dialog" aria-label="Lesson"><div class="th"><span id="tutDots"></span><button class="b" data-cmd="tutmin" id="tutMinB" aria-label="Make smaller">–</button><button class="b" data-cmd="tutclose" aria-label="Close lesson">✕</button></div>
  <div id="tutBody"></div>
- <div class="tb"><button class="b" data-cmd="tutback">◀ Back</button><button class="b" data-cmd="tutskip">Skip</button><button class="b pri" data-cmd="tutnext" id="tutNext">Next ▶</button></div></div>
+ <div class="tb"><button class="b" data-cmd="tutback">◀ Back</button><button class="b" data-cmd="tutskip">Skip</button><button class="b" data-cmd="tutshow" id="tutShow" hidden>🪄 Show me</button><button class="b pri" data-cmd="tutnext" id="tutNext">Next ▶</button></div></div>
 <div id="fxOv" hidden><i class="fx-tint"></i><i class="fx-vig"></i><i class="fx-fade"></i><i class="fx-flash"></i><i class="fx-bar fx-top"></i><i class="fx-bar fx-bot"></i></div>
 <div id="fxP" hidden><div class="fxh"><b>Screen effects</b><span class="mut" id="fxAt"></span><button class="b" data-cmd="fxclose" aria-label="Close">✕</button></div>
  <div id="fxRows"></div>
@@ -2618,7 +2620,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.03.2',MB_NOTE='Update banner: you get told when miniblender updates';
+const MB_VER='2026.12.03.3',MB_NOTE='Lessons got easier: live hints, glowing buttons and a 🪄 Show me button';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -2910,9 +2912,77 @@ const LESSONS=[
  ]}
 ];
 let TSTEPS=LESSONS[0].steps;
+
+/* helping hands: live "why no tick yet" hints, a 🪄 Show me button that does the step, and glowing buttons */
+const tBox=o=>{const m=N(o.id);if(!m)return new THREE.Box3();m.updateWorldMatrix(true,true);return new THREE.Box3().setFromObject(m)};
+function tSet(o,p){Object.assign(o,p||{});rebuildAll();select(o.id);commit();return o}
+function tAdd(type,p){addPrim(type);const o=cur();if(p)tSet(o,p);return o}
+function tOn(o,under,sink){const b=tBox(under),h=tBox(o),c=new THREE.Vector3();b.getCenter(c);
+ o.pos=[r4(c.x),r4(o.pos[1]+(b.max.y-h.min.y)-(b.max.y-b.min.y)*(sink??.12)),r4(c.z)];return tSet(o)}
+function tFront(o,on,up,side){const b=tBox(on),c=new THREE.Vector3(),s=new THREE.Vector3();b.getCenter(c);b.getSize(s);
+ const r=Math.hypot(up||0,side||0)*2;o.pos=[r4(c.x+(side||0)*s.x),r4(c.y+(up||0)*s.y),r4(c.z+s.z/2*Math.sqrt(Math.max(.1,1-r*r))*.95)];return tSet(o)}
+function tSpin(){const t=orbit.target,ax=new THREE.Vector3(0,1,0);let k=0;(function f(){camera.position.sub(t).applyAxisAngle(ax,.05).add(t);orbit.update();if(++k<26)requestAnimationFrame(f)})()}
+const tSize=o=>Math.max(...o.scl);
+const tBySize=a=>a.slice().sort((x,y)=>tSize(y)-tSize(x));
+const tByY=a=>a.slice().sort((x,y)=>y.pos[1]-x.pos[1]);
+const tDark=o=>(c=>c.r+c.g+c.b<.6)(tCol(o));
+const tCname=o=>{const h={};tCol(o).getHSL(h);if(h.l>.85)return 'white';if(h.l<.15)return 'black';if(h.s<.15)return 'grey';const d=h.h*360;return d<15||d>=340?'red':d<45?'orange':d<70?'yellow':d<170?'green':d<260?'blue':'purple'};
+const PR=()=>tSay('on the right','in <b>Props</b>');
+const TFIX={
+ "Look around like a tourist":{why:()=>tSay('Press and <b>hold</b> the mouse on the empty grey space (not on a shape), then move the mouse.','Put one finger on the empty grey space (not on a shape) and slide it.'),demo:tSpin},
+ "Summon a ball":{hl:'[data-add=sphere]',why:()=>{const n=tNew();return n.length?'That\'s a different shape. We need the one called <b>Sphere</b> (a ball). Glowing button! ✨':'Find the glowing button that says <b>Sphere</b>.'+(P_()?' It\'s inside <b>Menu</b>.':'')},demo:()=>tAdd('sphere')},
+ "Make it chonky":{hl:'[data-cmd=scale]',why:()=>{const b=tBySize(tBalls());if(!b.length)return 'Your ball went missing! Add a <b>Sphere</b> again.';const o=b[0],m=tSize(o);
+  if(!tRound(o))return `It got squished like a pancake 🥞. Easy fix: ${PR()}, type <b>1.8</b> into all 3 <b>Scale</b> boxes.`;
+  if(m<=1.25)return `It's ${m.toFixed(2)}× big right now. Bigger! About <b>1.5 to 2</b>. Can't find the white dot? Type <b>1.8</b> into all 3 <b>Scale</b> boxes ${PR()}.`;
+  return `Whoa, that's a planet (${m.toFixed(1)}×)! 🪐 Make it smaller, under 3.5.`},
+  demo:()=>{const o=tBalls()[0]||tAdd('sphere');tSet(o,{scl:[1.8,1.8,1.8]});dropToFloor(o);commit()}},
+ "Ball on ball action":{hl:'[data-cmd=move]',why:()=>tBalls().length<2?'You need 2 balls. Add another <b>Sphere</b>.':'Nearly! The new ball has to go <b>higher</b>. Tap it, tap <b>Move</b>, then drag the <b style="color:#2ca02c">green ↑ arrow</b> up. (Or type a bigger number in the middle <b>Position</b> box '+PR()+'.)',
+  demo:()=>{const b=tBySize(tBalls());const bot=b[0]||tAdd('sphere',{scl:[1.8,1.8,1.8]}),top=b[1]||tAdd('sphere');tSet(top,{scl:[1.2,1.2,1.2]});tOn(top,bot)}},
+ "Give it a head (it needs one)":{hl:'[data-cmd=move]',why:()=>{const b=tBalls();if(b.length<3)return `You have ${b.length} ball${b.length===1?'':'s'}. Add one more <b>Sphere</b> to make 3.`;
+  if(!b.some(o=>tSize(o)<1))return `The head must be small. Tap it and type <b>0.8</b> into all 3 <b>Scale</b> boxes ${PR()}.`;return 'Now move the small ball up to the very top.'},
+  demo:()=>{let b=tBalls();const head=b.length>=3?b[b.length-1]:tAdd('sphere');tSet(head,{scl:[.8,.8,.8]});const under=tByY(tBalls().filter(o=>o!==head))[0];if(under)tOn(head,under)}},
+ "Carrot nose (not a beak)":{hl:'[data-add=cone]',why:()=>{const c=tAll('cone');if(!c.length)return 'Add a <b>Cone</b> (the pointy one).';return `Your cone is <b>${tCname(c[0])}</b>. Tap it, then ${PR()} tap <b>Colour</b> and pick <b style="color:#e87a00">orange</b>.`},
+  demo:()=>{const head=tByY(tBalls())[0];const c=tAll('cone')[0]||tAdd('cone');tSet(c,{color:'#e87a00',scl:[.22,.55,.22],rot:[90,0,0]});if(head)tFront(c,head,0,0)}},
+ "Two eyes (not helicopter blades)":{hl:'[data-cmd=dup]',why:()=>{const b=tBalls(),d=b.filter(tDark);if(d.length<2){const small=b.filter(o=>tSize(o)<.5&&!tDark(o)).length;return small?'You have tiny balls, but they\'re not black yet. Tap each one and set <b>Colour</b> to <b>black</b>.':`You have ${d.length} black ball${d.length===1?'':'s'}. You need <b>2</b>: add a Sphere, type <b>0.15</b> in all 3 Scale boxes, colour it black.`}
+  return 'The eyes are too big! Type <b>0.15</b> into all 3 <b>Scale</b> boxes for each eye.'},
+  demo:()=>{const head=tByY(tBalls().filter(o=>!tDark(o)))[0];let d=tBalls().filter(tDark);for(const side of [-.18,.18]){const e=d.shift()||tAdd('sphere');tSet(e,{color:'#111111',scl:[.15,.15,.15]});if(head)tFront(e,head,.12,side)}}},
+ "A stem":{hl:'[data-add=cyl]',why:()=>tAll('cyl').length?'Make it tall and thin: type <b>0.5, 1.6, 0.5</b> into the 3 <b>Scale</b> boxes '+PR()+'.':'Add a <b>Cylinder</b>.',
+  demo:()=>{const c=tAll('cyl')[0]||tAdd('cyl');tSet(c,{scl:[.5,1.6,.5]});dropToFloor(c);commit()}},
+ "A cap on top":{hl:'[data-add=dome]',why:()=>!tAll('cyl').length?'The stem is missing. Press <b>◀ Back</b> and make it first.':!tAll('dome').length?'Add a <b>Dome</b>. It\'s in the <b>More</b> row'+(P_()?' (inside Menu)':'')+'.':'Move the dome <b>up</b> with the green arrow so it sits on the stem.',
+  demo:()=>{const s=tAll('cyl')[0]||tAdd('cyl',{scl:[.5,1.6,.5]}),d=tAll('dome')[0]||tAdd('dome');tSet(d,{scl:[1.6,1,1.6]});tOn(d,s,.05)}},
+ "Paint it red":{why:()=>{const d=tAll('dome').concat(tAll('sphere'))[0];return d?`The cap is <b>${tCname(d)}</b>. Tap it, then <b>Colour</b> ${PR()} → pick a strong red.`:'Make the cap first (◀ Back).'},
+  demo:()=>{const d=tAll('dome')[0]||tAll('sphere')[0];if(d)tSet(d,{color:'#d81e1e'})}},
+ "Spots!":{hl:'[data-cmd=dup]',why:()=>{const n=tBalls().filter(o=>tSize(o)<.5&&tWhite(o)).length;return `${n} of 3 spots. Spots must be <b>tiny</b> (Scale 0.2) and <b>white</b>. Make one, then use <b>Duplicate</b>.`},
+  demo:()=>{const cap=tAll('dome')[0];if(!cap)return;let n=tBalls().filter(o=>tSize(o)<.5&&tWhite(o)).length;const b=tBox(cap),c=new THREE.Vector3(),s=new THREE.Vector3();b.getCenter(c);b.getSize(s);
+   for(let i=n;i<4;i++){const a=i*2.1,dx=Math.cos(a)*s.x*.25,dz=Math.sin(a)*s.z*.25,f=Math.sqrt(Math.max(0,1-.25));tAdd('sphere',{color:'#ffffff',scl:[.2,.2,.2],pos:[r4(c.x+dx),r4(b.min.y+s.y*f),r4(c.z+dz)]})}}},
+ "Walls":{hl:'[data-add=box]',why:()=>'Add a <b>Cube</b>.',demo:()=>{const o=tAdd('box');tSet(o,{scl:[1.6,1,1.2]});dropToFloor(o);commit()}},
+ "A roof":{hl:'[data-add=prism]',why:()=>!tAll('box').length?'Make the walls first (◀ Back).':!tAll('prism').concat(tAll('pyr')).length?'Add a <b>Prism</b> (the triangle one).':'Move the roof <b>up</b> with the green arrow so it sits on the house.',
+  demo:()=>{const h=tBySize(tAll('box'))[0]||tAdd('box',{scl:[1.6,1,1.2]}),r=tAll('prism')[0]||tAdd('prism');tSet(r,{scl:[1.7,.7,1.3]});tOn(r,h,.02)}},
+ "Paint the roof":{why:()=>'Tap the roof, then change its <b>Colour</b> '+PR()+'. Anything but white!',demo:()=>{const r=tAll('prism').concat(tAll('pyr'))[0];if(r)tSet(r,{color:'#8b3a2b'})}},
+ "A door":{hl:'[data-add=box]',why:()=>'Add a <b>Cube</b>, then make it thin: type <b>0.35, 0.6, 0.08</b> into the 3 <b>Scale</b> boxes '+PR()+'.',
+  demo:()=>{const h=tBySize(tAll('box'))[0];const d=tAdd('box');tSet(d,{scl:[.35,.6,.08],color:'#7a4a22'});if(h){const b=tBox(h),c=new THREE.Vector3();b.getCenter(c);const db=tBox(d);d.pos=[r4(c.x),r4(d.pos[1]+(b.min.y-db.min.y)),r4(b.max.z)];tSet(d)}}},
+ "Windows":{hl:'[data-cmd=dup]',why:()=>{const n=tAll('box').length;return `${n} of 4 cubes. Add ${4-n} more thin cube${4-n===1?'':'s'} for windows (Duplicate the door is quickest!).`},
+  demo:()=>{const h=tBySize(tAll('box'))[0];if(!h)return;const b=tBox(h),c=new THREE.Vector3(),s=new THREE.Vector3();b.getCenter(c);b.getSize(s);
+   for(let i=tAll('box').length,k=0;i<4;i++,k++){const side=k%2?1:-1;tAdd('box',{scl:[.3,.3,.08],color:'#9fd8ff',pos:[r4(c.x+side*s.x*.3),r4(c.y+s.y*.1),r4(b.max.z)]})}}},
+ "Add 3D text":{hl:'[data-cmd=text3d]',why:()=>'Find the glowing <b>3D Text</b> button in the <b>More</b> row'+(P_()?' (inside Menu)':'')+'.',demo:()=>addText()},
+ "Change the word":{why:()=>`Tap the text. ${PR()}, find the <b>Text</b> box under <b>3D Text</b>, delete "Nugget" and type a name.`,
+  demo:()=>{const o=tNew().find(k=>k.text);if(!o)return;o.text.s='You rock';select(o.id);genText(o,false)}},
+ "Colour it":{why:()=>'Tap the text, then <b>Colour</b> '+PR()+'. Pick any colour that isn\'t white.',demo:()=>{const o=tNew().find(k=>k.text);if(o)tSet(o,{color:'#ff5fa2'})}},
+ "Add a flower":{hl:'[data-cmd=stuffs]',why:()=>'Tap the glowing <b>Stuffs ▾</b> button, then pick 🌹 Rose.',demo:()=>addFlower('rose')},
+ "Pick an actor":{hl:'[data-add=sphere]',why:()=>'Add any shape, like a <b>Sphere</b>.',demo:()=>tAdd('sphere')},
+ "Open Animate":{hl:'[data-cmd=animate]',why:()=>'Find the glowing <b>Animate</b> button'+(P_()?' (inside Menu)':'')+'.',demo:()=>{if(!animOn)toggleAnim()}},
+ "First key":{hl:'[data-cmd=akey]',why:()=>!animOn?'Animate got closed. Press <b>Animate</b> again.':sel==null?'Tap your shape first (it gets an outline).':'Now press the glowing <b>Key</b> button.',
+  demo:()=>{if(!animOn)toggleAnim();const o=tNew().find(k=>!isG(k))||tAdd('sphere');select(o.id);animT=0;applyPose();updTime();addKey([o.id])}},
+ "Second key":{hl:'[data-cmd=akey]',why:()=>!animOn?'Press <b>Animate</b> again.':animT<.05?'Slide the timeline to the <b>right</b> first (later in time).':'Now <b>Move</b> the shape somewhere else, then press <b>Key</b>.',
+  demo:()=>{if(!animOn)toggleAnim();const a=curA(),o=tNew().find(k=>a&&a.tracks[k.id])||tNew()[0];if(!o||!a)return;select(o.id);if(!a.tracks[o.id]){animT=0;applyPose();addKey([o.id])}
+   animT=r4(a.len*.75);applyPose();N(o.id).position.x+=2;addKey([o.id]);animT=0;applyPose();updTime()}},
+ "Press Play":{hl:'[data-cmd=aplay]',why:()=>'Press the glowing <b>Play</b> button at the bottom.',demo:()=>{if(!playing)togglePlay()}}
+};
+function tGlow(sel){document.querySelectorAll('.tglow').forEach(e=>e.classList.remove('tglow'));if(sel)document.querySelectorAll(sel).forEach(e=>e.classList.add('tglow'))}
+function tWhy(){if(TUT.L==null)return '';const st=TSTEPS[TUT.i],X=TFIX[st.h];if(!X||!st.ok||st.ok())return '';try{return X.why()}catch(e){return ''}}
 const tDone=()=>{try{return JSON.parse(localStorage.getItem('nm_tut_done')||'[]')}catch(e){return[]}};
 function tutMenu(){
- TUT.L=null;const d=tDone();$('#tutDots').innerHTML='';$('#tutNext').hidden=true;document.querySelectorAll('#tut [data-cmd=tutback],#tut [data-cmd=tutskip]').forEach(b=>b.hidden=true);
+ TUT.L=null;tGlow(null);$('#tutShow').hidden=true;const d=tDone();$('#tutDots').innerHTML='';$('#tutNext').hidden=true;document.querySelectorAll('#tut [data-cmd=tutback],#tut [data-cmd=tutskip]').forEach(b=>b.hidden=true);
  $('#tutBody').innerHTML=`<div class="big">🎓</div><h3>Pick a lesson</h3><p>All lessons are beginner-friendly. Mistakes are encouraged. Mostly.</p>`+LESSONS.map((l,k)=>`<button class="b tl" data-tl="${k}" style="display:block;width:100%;text-align:left;margin:6px 0;padding:8px 10px;white-space:normal"><b>${l.e} ${l.name}</b>${d.includes(k)?' ✅':''}<br><span style="font-size:12.5px;opacity:.8">${l.desc}</span></button>`).join('');
 }
 function tutRender(){
@@ -2920,7 +2990,8 @@ function tutRender(){
  $('#tutNext').hidden=false;document.querySelectorAll('#tut [data-cmd=tutback],#tut [data-cmd=tutskip]').forEach(b=>b.hidden=false);
  const st=TSTEPS[TUT.i],ok=st.ok?st.ok():true;if(ok)TUT.done[TUT.i]=true;
  $('#tutDots').innerHTML=`<span style="font-size:12px;font-weight:700;margin-right:4px">${LESSONS[TUT.L].e}</span>`+TSTEPS.map((_,k)=>`<i class="${k===TUT.i?'on':TUT.done[k]?'done':''}"></i>`).join('');
- $('#tutBody').innerHTML=`<div class="big">${st.e}</div><h3>${st.h}</h3>${st.b()}${st.ok?(ok?`<div class="ok">✅ ${st.good}</div>`:`<div class="wait">👉 Your turn…</div>`):''}`;
+ $('#tutBody').innerHTML=`<div class="big">${st.e}</div><h3>${st.h}</h3>${st.b()}${st.ok?(ok?`<div class="ok">✅ ${st.good}</div>`:`<div class="wait">👉 Your turn…<div class="why" id="tutWhy">${TUT.why=tWhy()}</div></div>`):''}`;
+ const X=TFIX[st.h];$('#tutShow').hidden=!(X&&X.demo&&st.ok&&!ok);tGlow(X&&X.hl&&st.ok&&!ok?X.hl:null);
  $('#tutNext').disabled=!ok;$('#tutNext').textContent=TUT.i===TSTEPS.length-1?'Finish 🎉':'Next ▶';TUT.lastOk=ok;
  try{localStorage.setItem('nm_tut',JSON.stringify({L:TUT.L,i:TUT.i}))}catch(e){}
 }
@@ -2931,10 +3002,11 @@ function tutOpen(){TUT.on=true;$('#tut').hidden=false;$('#tut').classList.remove
  if(s&&typeof s==='object'&&LESSONS[s.L]&&s.i>0&&s.i<LESSONS[s.L].steps.length-1){TUT.L=s.L;TSTEPS=LESSONS[s.L].steps;TUT.base=new Set(objs.map(o=>o.id));TUT.done=[];tutGo(Math.min(s.i,1))}else tutMenu();
  try{localStorage.setItem('nm_tut_seen','1')}catch(e){}}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tl]');if(b)tutStart(+b.dataset.tl)});
-setInterval(()=>{if(!TUT.on||$('#tut').hidden||TUT.L==null)return;if(playing)TUT.sawPlay=true;const st=TSTEPS[TUT.i];if(st.ok&&st.ok()!==TUT.lastOk){tutRender();if(TUT.lastOk)toast('✅ '+st.good)}},400);
+setInterval(()=>{if(!TUT.on||$('#tut').hidden||TUT.L==null)return;if(playing)TUT.sawPlay=true;const st=TSTEPS[TUT.i];if(st.ok&&st.ok()!==TUT.lastOk){tutRender();if(TUT.lastOk)toast('✅ '+st.good)}else if(!TUT.lastOk){const w=tWhy();if(w!==TUT.why){TUT.why=w;const el=$('#tutWhy');if(el)el.innerHTML=w}}},400);
 Object.assign(CMD,{learn:tutOpen,tutnext:()=>{if(TUT.L==null)return;if(TUT.i===TSTEPS.length-1){const d=tDone();if(!d.includes(TUT.L))d.push(TUT.L);try{localStorage.setItem('nm_tut_done',JSON.stringify(d));localStorage.removeItem('nm_tut')}catch(e){}toast('🎉 Lesson complete! Pick another?');tutMenu();return}tutGo(TUT.i+1)},
  tutback:()=>{if(TUT.L==null)return;if(TUT.i===0)return tutMenu();tutGo(TUT.i-1)},tutskip:()=>{if(TUT.L!=null)tutGo(TUT.i+1)},
- tutclose:()=>{$('#tut').hidden=true;TUT.on=false},tutmin:()=>{const t=$('#tut');t.classList.toggle('min');$('#tutMinB').textContent=t.classList.contains('min')?'+':'–'}});
+ tutclose:()=>{$('#tut').hidden=true;TUT.on=false;tGlow(null)},
+ tutshow:()=>{if(TUT.L==null)return;const X=TFIX[TSTEPS[TUT.i].h];if(!X||!X.demo)return;try{X.demo();toast('🪄 Like that! Have a look around it, then press Next.')}catch(e){toast("Couldn't do that one automatically, sorry!")}setTimeout(tutRender,300)},tutmin:()=>{const t=$('#tut');t.classList.toggle('min');$('#tutMinB').textContent=t.classList.contains('min')?'+':'–'}});
 setTimeout(()=>{try{if(!localStorage.getItem('nm_tut_seen')&&!objs.length)tutOpen()}catch(e){}},1500);
 
 function resize(){const w=vp.clientWidth,h=vp.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(bloomOK){bloomComp.setSize(w,h);finalComp.setSize(w,h)}}

@@ -147,7 +147,7 @@ body.phone #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc
 #aKeys i.cam{background:#4fd1ff;border-radius:50%;transform:none}#aKeys i.fxk{background:#c77dff;transform:none;border-radius:1px;top:0}
 #cViewBtn.on{background:#1e6b8a;border-color:#4fd1ff}#cRecBtn.on{background:#a01818;border-color:#ff5a5a}
 #tut{position:absolute;left:8px;top:44px;width:min(340px,calc(100% - 16px));z-index:5;background:#fffaf0;color:#2a2116;border:3px solid #ffb547;border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:15px;line-height:1.45}
-#tut[hidden]{display:none}#tut .b{color:#2a2116;background:#fff;border-color:#e6cf9e}#tut .b.pri{background:#ffb547;border-color:#ffb547;font-weight:700}#tut .b:disabled{opacity:.45}
+#tut[hidden]{display:none}#tut .b[hidden]{display:none}#tut .tl{height:auto}#tut .b{color:#2a2116;background:#fff;border-color:#e6cf9e}#tut .b.pri{background:#ffb547;border-color:#ffb547;font-weight:700}#tut .b:disabled{opacity:.45}
 #tut .th{display:flex;align-items:center;gap:6px}#tutDots{flex:1;display:flex;gap:4px}#tutDots i{width:10px;height:10px;border-radius:50%;background:#ecd9b2}#tutDots i.on{background:#ffb547}#tutDots i.done{background:#5cc46b}
 #tut h3{margin:6px 0 4px;font-size:20px}#tut .big{font-size:38px;line-height:1}#tut ol{margin:6px 0;padding-left:22px}#tut li{margin:3px 0}
 #tut .ok{background:#e3f7e6;border:2px solid #5cc46b;border-radius:10px;padding:6px 10px;margin-top:8px;font-weight:700;color:#1e6b2a}
@@ -2538,28 +2538,83 @@ const tBalls=()=>tNew().filter(o=>o.type==='sphere');
 const tCol=o=>new THREE.Color(o.color);
 const P_=()=>phone; // phone = the small-screen layout
 const tSay=(pc,ph)=>P_()?ph:pc;
-const TSTEPS=[
- {e:'👋',h:'Hi! Let\'s make a snowman',b:()=>`<p>We'll build a snowman out of balls, one small step at a time. ⛄</p><p>Each step tells you what to tap. When you do it right, a <b style="color:#1e6b2a">green tick ✅</b> shows up and you can press <b>Next</b>.</p><p>Made a mistake? Press <b>Undo</b> (${tSay('<kbd>Ctrl</kbd>+<kbd>Z</kbd>','in Menu')}). Nothing can break!</p>`},
- {e:'👀',h:'Look around',b:()=>`<ol><li>${tSay('Click and drag on the empty space','Put one finger on the empty space and slide it')} — the world spins!</li><li>${tSay('Scroll the mouse wheel','Pinch with two fingers')} to zoom in and out.</li></ol>`,start:()=>{TUT.cam0=camera.position.clone()},ok:()=>TUT.cam0&&camera.position.distanceTo(TUT.cam0)>.6,good:'You can look around! 🎉'},
- {e:'⚪',h:'Add a ball',b:()=>`<ol><li>${tSay('Look at the top bar, next to the word <b>Add</b>','Tap <b>Menu</b> at the bottom')}.</li><li>Tap <b>Sphere</b>.</li></ol><p>A white ball pops in. That's the bottom of the snowman!</p>`,ok:()=>tBalls().length>=1,good:'A ball! ⚪'},
- {e:'🔎',h:'Make it bigger',b:()=>`<ol><li>Tap the ball so it's picked (it gets an outline).</li><li>Tap <b>Scale</b>${tSay(' in the top bar (or press <kbd>R</kbd>)',' at the bottom')}.</li><li>Grab the <b>white box in the middle</b> and drag it outward.</li></ol><p>⚠️ Only use the <b>white middle box</b>! The coloured ones squish it flat like a pancake 🥞. Squished? Press Undo, or type the same number in all 3 <b>Scale</b> boxes ${tSay('on the right','in Props')} (like 1.5, 1.5, 1.5).</p>`,ok:()=>tBalls().some(o=>Math.max(...o.scl)>1.25&&Math.min(...o.scl)/Math.max(...o.scl)>.7),good:'Big round ball! 💪'},
- {e:'⬆️',h:'Stack a second ball',b:()=>`<ol><li>Add another <b>Sphere</b> (same as before).</li><li>Tap <b>Move</b>${tSay(' (or <kbd>W</kbd>)','')}.</li><li>Grab the <b style="color:#2ca02c">green arrow</b> (it points up) and drag it up, so the new ball sits <b>on top</b> of the big one.</li></ol><p>Tip: spin the world to check it's not floating behind!</p>`,ok:()=>{const b=tBalls();if(b.length<2)return false;const y=b.map(o=>o.pos[1]).sort((a,c)=>a-c);return y[y.length-1]-y[0]>.5},good:'Two balls stacked! ⛄'},
- {e:'🙂',h:'Add a head',b:()=>`<ol><li>Add one more <b>Sphere</b>.</li><li>Use <b>Scale</b> (the white middle box!) to make it a bit <b>smaller</b>.</li><li>Use <b>Move</b> to put it on the very top.</li></ol>`,ok:()=>{const b=tBalls();if(b.length<3)return false;const y=b.map(o=>o.pos[1]).sort((a,c)=>a-c);return y[y.length-1]-y[0]>.6&&b.some(o=>Math.max(...o.scl)<1)},good:'Look, it\'s a snowman! 🥳'},
- {e:'🥕',h:'Carrot nose',b:()=>`<ol><li>Add a <b>Cone</b>.</li><li>Find <b>Colour</b> ${tSay('on the right side','in <b>Props</b>')} and pick <b style="color:#e87a00">orange</b>.</li><li>Tap <b>Rotate</b> and turn it so the point sticks out sideways, like a nose.</li><li>Use <b>Scale</b> (smaller) and <b>Move</b> to stick it on the face.</li></ol><p>👀 <b>Spin around and look from the side!</b> A carrot nose is small — if it looks like a duck beak, make it smaller.</p>`,ok:()=>tNew().some(o=>o.type==='cone'&&(c=>c.r>.6&&c.g>.2&&c.g<.8&&c.b<.45)(tCol(o))),good:'Nice carrot! 🥕'},
- {e:'👁️',h:'Two eyes',b:()=>`<ol><li>Add a <b>Sphere</b>, make it <b>tiny</b> with Scale, and colour it <b>black</b>.</li><li>Move it onto the face.</li><li>Tap <b>Duplicate</b> to make a copy, and move the copy next to it.</li></ol><p>👀 <b>Check from the side too:</b> eyes should sit <b>on</b> the face, not poke out the back of the head. Scale them the same on all sides so they stay round.</p>`,ok:()=>tBalls().filter(o=>(c=>c.r+c.g+c.b<.6)(tCol(o))).length>=2,good:'Hello, snowman! 👋'},
- {e:'🏆',h:'You did it!',b:()=>`<p>You made your first 3D model! ⛄✨</p><p><b>Ideas to try next:</b></p><ol><li>A hat: a black <b>Cylinder</b> on the head.</li><li>Arms: two thin brown <b>Cylinders</b>.</li><li>Buttons: tiny black balls down the tummy.</li><li>Open <b>Stuffs ▾</b> for flowers and a bow!</li></ol><p>Press <b>Save project</b> to keep it.</p>`}
+const tAll=t=>tNew().filter(o=>o.type===t);
+const tWhite=o=>(c=>c.r>.9&&c.g>.9&&c.b>.9)(tCol(o));
+const tRound=o=>Math.min(...o.scl)/Math.max(...o.scl)>.7;
+const ADD=n=>tSay(`Click <b>${n}</b> in the top bar (next to <b>Add</b>)`,`Tap <b>Menu</b>, then <b>${n}</b>`);
+const UNDO=()=>tSay('<kbd>Ctrl</kbd>+<kbd>Z</kbd>','Undo (in Menu)');
+const LESSONS=[
+ {e:'⛄',name:'Snowman',desc:'Your first model. Three balls and a carrot. What could go wrong? (Everything. It’s fine.)',steps:[
+  {e:'👋',h:"Welcome, future 3D legend",b:()=>`<p>Today we build a snowman. A noble, round, slightly judgemental snowman. ⛄</p><p>Do each step and a <b style="color:#1e6b2a">green tick ✅</b> appears. Then press <b>Next</b>.</p><p>Messed up? ${UNDO()} is your time machine. Nothing can break. Probably.</p>`},
+  {e:'👀',h:"Look around like a tourist",b:()=>`<ol><li>${tSay('Click and drag on empty space','Slide one finger on empty space')} — wheee, the world spins!</li><li>${tSay('Scroll the mouse wheel','Pinch with two fingers')} to zoom. Zoom in. Zoom out. Feel the power.</li></ol>`,start:()=>{TUT.cam0=camera.position.clone()},ok:()=>TUT.cam0&&camera.position.distanceTo(TUT.cam0)>.6,good:'You have mastered… looking. Incredible. 🏆'},
+  {e:'⚪',h:"Summon a ball",b:()=>`<ol><li>${ADD('Sphere')}.</li></ol><p>A ball appears. Gaze upon it. This is the snowman's bottom. Yes, really.</p>`,ok:()=>tBalls().length>=1,good:'A ball! Truly the roundest. ⚪'},
+  {e:'🔎',h:"Make it chonky",b:()=>`<ol><li>Tap the ball (it gets an outline).</li><li>Tap <b>Scale</b>${tSay(' (or press <kbd>R</kbd>)','')}.</li><li>Drag the <b>white box in the middle</b> outward.</li></ol><p>⚠️ <b>Only the white box!</b> The coloured ones turn it into a pancake 🥞. Pancake happened? ${UNDO()}, or type the same number in all 3 <b>Scale</b> boxes ${tSay('on the right','in Props')} (like 1.5, 1.5, 1.5).</p>`,ok:()=>tBalls().some(o=>Math.max(...o.scl)>1.25&&tRound(o)),good:'Big, round, majestic. 💪'},
+  {e:'⬆️',h:"Ball on ball action",b:()=>`<ol><li>Add another <b>Sphere</b>.</li><li>Tap <b>Move</b>${tSay(' (or <kbd>W</kbd>)','')}.</li><li>Drag the <b style="color:#2ca02c">green arrow</b> up until it sits <b>on top</b> of the big one.</li></ol><p>Spin around to check it's not secretly floating behind. Balls are sneaky.</p>`,ok:()=>{const b=tBalls();if(b.length<2)return false;const y=b.map(o=>o.pos[1]).sort((a,c)=>a-c);return y[y.length-1]-y[0]>.5},good:'Stacked! Gravity is impressed. ⛄'},
+  {e:'🙂',h:"Give it a head (it needs one)",b:()=>`<ol><li>Add one more <b>Sphere</b>.</li><li>Scale it <b>smaller</b> (white middle box!).</li><li>Move it to the very top.</li></ol>`,ok:()=>{const b=tBalls();if(b.length<3)return false;const y=b.map(o=>o.pos[1]).sort((a,c)=>a-c);return y[y.length-1]-y[0]>.6&&b.some(o=>Math.max(...o.scl)<1)},good:'It has a head! It can now think. Uh oh. 🥳'},
+  {e:'🥕',h:"Carrot nose (not a beak)",b:()=>`<ol><li>Add a <b>Cone</b>.</li><li>Find <b>Colour</b> ${tSay('on the right','in <b>Props</b>')} and pick <b style="color:#e87a00">orange</b>.</li><li><b>Rotate</b> it so the point sticks out sideways.</li><li>Scale it small, Move it onto the face.</li></ol><p>👀 Look from the side. If it looks like a duck, it's too big. We have had incidents. 🦆</p>`,ok:()=>tNew().some(o=>o.type==='cone'&&(c=>c.r>.6&&c.g>.2&&c.g<.8&&c.b<.45)(tCol(o))),good:'A nose! It can smell you now. 🥕'},
+  {e:'👁️',h:"Two eyes (not helicopter blades)",b:()=>`<ol><li>Add a <b>Sphere</b>, make it <b>tiny</b>, colour it <b>black</b>.</li><li>Move it onto the face.</li><li>Tap <b>Duplicate</b> and move the copy next to it.</li></ol><p>👀 Check from the side: eyes go <b>on</b> the face, not through the head. Keep them round, or your snowman takes off. 🚁</p>`,ok:()=>tBalls().filter(o=>(c=>c.r+c.g+c.b<.6)(tCol(o))).length>=2,good:'It sees you. It has always seen you. 👀'},
+  {e:'🏆',h:"Snowman complete!",b:()=>`<p>You made a 3D model. Put it on your CV. ⛄✨</p><p><b>Extra credit:</b> a black Cylinder hat, stick arms, tiny button balls. Press <b>Save project</b> to keep it forever (or until you delete it).</p>`}
+ ]},
+ {e:'🍄',name:'Mushroom',desc:'A cute mushroom. Do not eat the 3D mushroom.',steps:[
+  {e:'🍄',h:"Mushroom time",b:()=>`<p>We're making a little red mushroom with white spots. Totally safe. It's made of maths.</p><p>New trick this time: the coloured Scale handles are <b>allowed</b>. Chaos permitted.</p>`},
+  {e:'🪵',h:"A stem",b:()=>`<ol><li>${ADD('Cylinder')}.</li><li>Tap <b>Scale</b> and use the <b>coloured</b> handles to make it <b>thinner</b> (red/blue) and <b>taller</b> (green).</li></ol>`,ok:()=>tAll('cyl').some(o=>o.scl[1]>Math.max(o.scl[0],o.scl[2])*1.2),good:'A stem! Stem-endous. 🪵'},
+  {e:'🎩',h:"A cap on top",b:()=>`<ol><li>${ADD('Dome')} (it's in the <b>More</b> row).</li><li>Scale it wider than the stem.</li><li>Move it up so it sits on the stem like a hat.</li></ol>`,ok:()=>{const s=tAll('cyl')[0],d=tAll('dome').concat(tAll('sphere'));return !!s&&d.some(o=>o.pos[1]>s.pos[1]+.2)},good:'Hat acquired. Very fashionable. 🎩'},
+  {e:'🔴',h:"Paint it red",b:()=>`<ol><li>Tap the cap.</li><li>${tSay('On the right','In <b>Props</b>')}, tap <b>Colour</b> and pick a bold <b style="color:#d81e1e">red</b>.</li></ol>`,ok:()=>tAll('dome').concat(tAll('sphere')).some(o=>(c=>c.r>.6&&c.g<.35&&c.b<.35)(tCol(o))),good:'Red! Now it looks dangerous AND cute. 🔴'},
+  {e:'⚪',h:"Spots!",b:()=>`<ol><li>Add a <b>Sphere</b>, make it tiny (white box), keep it white.</li><li>Stick it on the cap.</li><li><b>Duplicate</b> it and place more spots. At least 3!</li></ol>`,ok:()=>tBalls().filter(o=>Math.max(...o.scl)<.5&&tWhite(o)).length>=3,good:'Spotty! Peak mushroom. 🍄'},
+  {e:'🏆',h:"Mushroom complete!",b:()=>`<p>Gorgeous fungus. 10/10. Mario would be proud.</p><p>Try: a tiny door in the stem to make it a mushroom house. 🏠</p>`}
+ ]},
+ {e:'🏠',name:'Tiny house',desc:'Walls, a roof, a door. Real estate is easy here.',steps:[
+  {e:'🏠',h:"Become an architect",b:()=>`<p>Let's build a tiny house. No permits needed. No neighbours to complain.</p>`},
+  {e:'🧱',h:"Walls",b:()=>`<ol><li>${ADD('Cube')}.</li><li>Scale it a bit wider than it is tall. That's your house!</li></ol>`,ok:()=>tAll('box').length>=1,good:'Four walls! Very cube. 🧱'},
+  {e:'🔺',h:"A roof",b:()=>`<ol><li>${ADD('Prism')} (the triangle one).</li><li>Scale it so it's as wide as the house.</li><li>Move it up onto the top.</li></ol><p>Upside-down roof? <b>Rotate</b> it. Houses with upside-down roofs are called "bowls".</p>`,ok:()=>{const c=tAll('box')[0],r=tAll('prism').concat(tAll('pyr'));return !!c&&r.some(o=>o.pos[1]>c.pos[1]+.3)},good:'Roof on! It no longer rains inside. ☔'},
+  {e:'🎨',h:"Paint the roof",b:()=>`<ol><li>Tap the roof and change its <b>Colour</b>. Red, brown, purple… it's your house.</li></ol>`,ok:()=>tAll('prism').concat(tAll('pyr')).some(o=>!tWhite(o)),good:'Stylish. The neighbours are jealous. 🎨'},
+  {e:'🚪',h:"A door",b:()=>`<ol><li>Add another <b>Cube</b>.</li><li>Make it <b>thin</b> and door-shaped with Scale.</li><li>Colour it brown and put it on the front wall.</li></ol>`,ok:()=>tAll('box').some(o=>Math.min(...o.scl)<.4),good:'A door! Now people can leave. 🚪'},
+  {e:'🪟',h:"Windows",b:()=>`<ol><li>Make two more thin cubes for windows (light blue looks like glass).</li><li><b>Duplicate</b> is your friend here.</li></ol>`,ok:()=>tAll('box').length>=4,good:'Windows! Now people can stare out of them. 🪟'},
+  {e:'🏆',h:"Home sweet home!",b:()=>`<p>Your house is done. Rent is free. 🏡</p><p>Try: a chimney (Cylinder), a fence, a tree (Cone + Cylinder).</p>`}
+ ]},
+ {e:'🎁',name:'Gift for someone',desc:'Their name in 3D + a flower. Instant best-friend points.',steps:[
+  {e:'🎁',h:"Make someone's day",b:()=>`<p>We'll make a little gift: a name in 3D with a flower. Cheaper than real flowers. Lasts longer too.</p>`},
+  {e:'🔤',h:"Add 3D text",b:()=>`<ol><li>${ADD('3D Text')} (in the <b>More</b> row).</li></ol><p>It says "Nugget". Lovely, but probably not their name.</p>`,ok:()=>tNew().some(o=>o.text),good:'Words, but in 3D! Fancy. 🔤'},
+  {e:'✏️',h:"Change the word",b:()=>`<ol><li>Tap the text.</li><li>${tSay('On the right','In <b>Props</b>')}, find <b>3D Text</b> and type a name (or a word you like).</li></ol>`,ok:()=>tNew().some(o=>o.text&&o.text.s&&o.text.s!=='Nugget'),good:'Personalised! Very thoughtful. ✏️'},
+  {e:'🎨',h:"Colour it",b:()=>`<ol><li>Change the text's <b>Colour</b>. Try their favourite colour.</li><li>Bonus: try a <b>Design</b> like Marble or Speckled.</li></ol>`,ok:()=>tNew().some(o=>o.text&&!tWhite(o)),good:'Beautiful. Museum-worthy. 🖼️'},
+  {e:'🌹',h:"Add a flower",b:()=>`<ol><li>Open <b>Stuffs ▾</b> (in the More row).</li><li>Pick 🌹 Rose, 🌷 Tulip or 🌼 Flower.</li><li>Move it next to the name.</li></ol>`,ok:()=>tNew().some(o=>['rose','tulip','daisy'].includes(o.type)),good:'Aww. Someone is getting a gift. 🌹'},
+  {e:'🏆',h:"Gift ready!",b:()=>`<p>Export it (<b>Export JSON</b>) and send it. Expect happy noises. 💝</p>`}
+ ]},
+ {e:'🎬',name:'Make it move',desc:'Animation! Make a thing go from here to there. Hollywood awaits.',steps:[
+  {e:'🎬',h:"Lights, camera, animation",b:()=>`<p>Let's make something move. It's like a flipbook, but the computer draws the in-between bits because it's lazy-smart.</p>`},
+  {e:'🧸',h:"Pick an actor",b:()=>`<ol><li>Add any shape. A ${tSay('Sphere','Sphere')} is a great actor. Very round. Very professional.</li></ol>`,ok:()=>tNew().length>=1,good:'Your star has arrived. 🌟'},
+  {e:'🎞️',h:"Open Animate",b:()=>`<ol><li>Tap <b>Animate</b> ${tSay('in the Tool row','(in Menu)')}.</li></ol><p>A timeline appears at the bottom. That's time. You control it now. 🕰️</p>`,ok:()=>animOn,good:'Time is yours. Use it wisely. 🎞️'},
+  {e:'🔑',h:"First key",b:()=>`<ol><li>Tap your shape.</li><li>Make sure the timeline is at <b>0</b> (far left).</li><li>Press <b>Key</b>. A little yellow diamond appears: "the shape was HERE".</li></ol>`,ok:()=>{const a=curA();return !!a&&Object.values(a.tracks).some(K=>K.length>=1)},good:'Key saved! The shape remembers where it was. 🔑'},
+  {e:'➡️',h:"Second key",b:()=>`<ol><li>Drag the timeline slider to the <b>right</b> (later in time).</li><li><b>Move</b> your shape somewhere else.</li><li>Press <b>Key</b> again.</li></ol>`,ok:()=>{const a=curA();return !!a&&Object.values(a.tracks).some(K=>K.length>=2&&K.some(k=>k.p.join()!==K[0].p.join()))},good:'Two keys! The computer will fill the gap. ✨'},
+  {e:'▶️',h:"Press Play",b:()=>`<ol><li>Press <b>Play</b> and watch it go!</li></ol>`,start:()=>{TUT.sawPlay=false},ok:()=>TUT.sawPlay||playing,good:'IT MOVES! You are an animator now. 🎬'},
+  {e:'🏆',h:"That's a wrap!",b:()=>`<p>You animated something! 🎉</p><p>Try: more keys for a bouncing ball, or <b>Animator+</b> for camera moves and screen effects.</p>`}
+ ]}
 ];
-function tutRender(){
- const st=TSTEPS[TUT.i],ok=st.ok?st.ok():true;if(ok)TUT.done[TUT.i]=true;
- $('#tutDots').innerHTML=TSTEPS.map((_,k)=>`<i class="${k===TUT.i?'on':TUT.done[k]?'done':''}"></i>`).join('');
- $('#tutBody').innerHTML=`<div class="big">${st.e}</div><h3>${st.h}</h3>${st.b()}${st.ok?(ok?`<div class="ok">✅ ${st.good}</div>`:`<div class="wait">👉 Try it now…</div>`):''}`;
- $('#tutNext').disabled=!ok;$('#tutNext').textContent=TUT.i===TSTEPS.length-1?'Finish 🎉':'Next ▶';TUT.lastOk=ok;
- try{localStorage.setItem('nm_tut',TUT.i)}catch(e){}
+let TSTEPS=LESSONS[0].steps;
+const tDone=()=>{try{return JSON.parse(localStorage.getItem('nm_tut_done')||'[]')}catch(e){return[]}};
+function tutMenu(){
+ TUT.L=null;const d=tDone();$('#tutDots').innerHTML='';$('#tutNext').hidden=true;document.querySelectorAll('#tut [data-cmd=tutback],#tut [data-cmd=tutskip]').forEach(b=>b.hidden=true);
+ $('#tutBody').innerHTML=`<div class="big">🎓</div><h3>Pick a lesson</h3><p>All lessons are beginner-friendly. Mistakes are encouraged. Mostly.</p>`+LESSONS.map((l,k)=>`<button class="b tl" data-tl="${k}" style="display:block;width:100%;text-align:left;margin:6px 0;padding:8px 10px;white-space:normal"><b>${l.e} ${l.name}</b>${d.includes(k)?' ✅':''}<br><span style="font-size:12.5px;opacity:.8">${l.desc}</span></button>`).join('');
 }
-function tutGo(i){TUT.i=Math.max(0,Math.min(TSTEPS.length-1,i));const st=TSTEPS[TUT.i];if(st.start)st.start();tutRender()}
-function tutOpen(){TUT.on=true;TUT.base=new Set(objs.map(o=>o.id));TUT.done=[];$('#tut').hidden=false;$('#tut').classList.remove('min');let i=0;try{i=+localStorage.getItem('nm_tut')||0}catch(e){}if(i>=TSTEPS.length-1)i=0;if(i>1)i=1;tutGo(i);try{localStorage.setItem('nm_tut_seen','1')}catch(e){}}
-setInterval(()=>{if(!TUT.on||$('#tut').hidden)return;const st=TSTEPS[TUT.i];if(st.ok&&st.ok()!==TUT.lastOk){tutRender();if(TUT.lastOk)toast('✅ '+st.good)}},400);
-Object.assign(CMD,{learn:tutOpen,tutnext:()=>{if(TUT.i===TSTEPS.length-1){$('#tut').hidden=true;TUT.on=false;toast('🎉 Lesson done!');return}tutGo(TUT.i+1)},tutback:()=>tutGo(TUT.i-1),tutskip:()=>tutGo(TUT.i+1),
+function tutRender(){
+ if(TUT.L==null)return tutMenu();
+ $('#tutNext').hidden=false;document.querySelectorAll('#tut [data-cmd=tutback],#tut [data-cmd=tutskip]').forEach(b=>b.hidden=false);
+ const st=TSTEPS[TUT.i],ok=st.ok?st.ok():true;if(ok)TUT.done[TUT.i]=true;
+ $('#tutDots').innerHTML=`<span style="font-size:12px;font-weight:700;margin-right:4px">${LESSONS[TUT.L].e}</span>`+TSTEPS.map((_,k)=>`<i class="${k===TUT.i?'on':TUT.done[k]?'done':''}"></i>`).join('');
+ $('#tutBody').innerHTML=`<div class="big">${st.e}</div><h3>${st.h}</h3>${st.b()}${st.ok?(ok?`<div class="ok">✅ ${st.good}</div>`:`<div class="wait">👉 Your turn…</div>`):''}`;
+ $('#tutNext').disabled=!ok;$('#tutNext').textContent=TUT.i===TSTEPS.length-1?'Finish 🎉':'Next ▶';TUT.lastOk=ok;
+ try{localStorage.setItem('nm_tut',JSON.stringify({L:TUT.L,i:TUT.i}))}catch(e){}
+}
+function tutGo(i){if(TUT.L==null)return tutMenu();TUT.i=Math.max(0,Math.min(TSTEPS.length-1,i));const st=TSTEPS[TUT.i];if(st.start)st.start();tutRender()}
+function tutStart(L){TUT.L=L;TSTEPS=LESSONS[L].steps;TUT.base=new Set(objs.map(o=>o.id));TUT.done=[];tutGo(0)}
+function tutOpen(){TUT.on=true;$('#tut').hidden=false;$('#tut').classList.remove('min');
+ let s=null;try{s=JSON.parse(localStorage.getItem('nm_tut')||'null')}catch(e){}
+ if(s&&typeof s==='object'&&LESSONS[s.L]&&s.i>0&&s.i<LESSONS[s.L].steps.length-1){TUT.L=s.L;TSTEPS=LESSONS[s.L].steps;TUT.base=new Set(objs.map(o=>o.id));TUT.done=[];tutGo(Math.min(s.i,1))}else tutMenu();
+ try{localStorage.setItem('nm_tut_seen','1')}catch(e){}}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tl]');if(b)tutStart(+b.dataset.tl)});
+setInterval(()=>{if(!TUT.on||$('#tut').hidden||TUT.L==null)return;if(playing)TUT.sawPlay=true;const st=TSTEPS[TUT.i];if(st.ok&&st.ok()!==TUT.lastOk){tutRender();if(TUT.lastOk)toast('✅ '+st.good)}},400);
+Object.assign(CMD,{learn:tutOpen,tutnext:()=>{if(TUT.L==null)return;if(TUT.i===TSTEPS.length-1){const d=tDone();if(!d.includes(TUT.L))d.push(TUT.L);try{localStorage.setItem('nm_tut_done',JSON.stringify(d));localStorage.removeItem('nm_tut')}catch(e){}toast('🎉 Lesson complete! Pick another?');tutMenu();return}tutGo(TUT.i+1)},
+ tutback:()=>{if(TUT.L==null)return;if(TUT.i===0)return tutMenu();tutGo(TUT.i-1)},tutskip:()=>{if(TUT.L!=null)tutGo(TUT.i+1)},
  tutclose:()=>{$('#tut').hidden=true;TUT.on=false},tutmin:()=>{const t=$('#tut');t.classList.toggle('min');$('#tutMinB').textContent=t.classList.contains('min')?'+':'–'}});
 setTimeout(()=>{try{if(!localStorage.getItem('nm_tut_seen')&&!objs.length)tutOpen()}catch(e){}},1500);
 

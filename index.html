@@ -64,8 +64,11 @@ select{font:inherit;color:inherit;background:var(--in);border:1px solid var(--li
 .tools{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
 footer{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padding:5px 12px;font-size:12px;color:var(--mut);background:var(--panel);border-top:1px solid var(--line)}
 #msg{color:var(--acc);font-weight:600}
-#modal,#pmodal,#lmodal,#cmodal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:9}
-#modal[hidden],#pmodal[hidden],#lmodal[hidden],#cmodal[hidden]{display:none}
+#modal,#pmodal,#lmodal,#cmodal,#amodal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:9}
+#modal[hidden],#pmodal[hidden],#lmodal[hidden],#cmodal[hidden],#amodal[hidden]{display:none}
+[data-cmd=admin][hidden]{display:none!important}
+#adbox{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:21;width:min(420px,calc(100vw - 20px));background:var(--panel);border:2px solid var(--acc);border-radius:14px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.45)}#adbox[hidden]{display:none}#adbox p{margin:6px 0}
+#alist li{align-items:flex-start;flex-wrap:wrap}
 #cmodal .tools input:not([type]){flex:1;min-width:120px;width:auto}
 #cjoin{text-transform:uppercase;letter-spacing:.08em}
 .clist{list-style:none;padding:0;margin:8px 0}
@@ -202,7 +205,7 @@ body.phone #tut .tb{margin-top:5px;position:sticky;bottom:-6px;background:#fffaf
   <button class="b" data-cmd="vpersp">3D</button><button class="b" data-cmd="vtop">Top</button><button class="b" data-cmd="vfront">Front</button><button class="b" data-cmd="vright">Side</button><button class="b" data-cmd="focus">Focus<kbd>F</kbd></button><label class="b" title="Background colour" style="display:inline-flex;align-items:center;gap:6px">BG <input type="color" id="bgCol" value="#2b2d33" style="width:26px;height:20px;padding:0;border:0;background:none;cursor:pointer"></label><button class="b" data-cmd="bgreset" title="Default background">BG reset</button><button class="b on" data-cmd="grid">Grid</button><button class="b on" data-cmd="axes">Axes</button><button class="b on" data-cmd="pivdot">Pivot dot</button><button class="b on" data-cmd="airshow">Air</button><button class="b" data-cmd="wireall">Wire</button><button class="b" data-cmd="phone">Phone mode</button><button class="b" data-cmd="glowfx">Glow</button>
  </div>
  <div class="grp"><small>File</small>
-  <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Send to device</button><button class="b" data-cmd="collab">Collab</button><button class="b pri" data-cmd="expjson">Export JSON</button><button class="b" data-cmd="export">Export…</button><button class="b" data-cmd="import">Import OBJ</button><button class="b" data-cmd="save">Save project</button><button class="b" data-cmd="open">Open project</button><button class="b" data-cmd="new">New project</button><button class="b pri" data-cmd="learn">🎓 Learn 3D</button>
+  <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Send to device</button><button class="b" data-cmd="collab">Collab</button><button class="b" data-cmd="admin" hidden>🛡️ Admin</button><button class="b pri" data-cmd="expjson">Export JSON</button><button class="b" data-cmd="export">Export…</button><button class="b" data-cmd="import">Import OBJ</button><button class="b" data-cmd="save">Save project</button><button class="b" data-cmd="open">Open project</button><button class="b" data-cmd="new">New project</button><button class="b pri" data-cmd="learn">🎓 Learn 3D</button>
  </div>
 </header>
 
@@ -251,7 +254,7 @@ body.phone #tut .tb{margin-top:5px;position:sticky;bottom:-6px;background:#fffaf
  <button class="b" data-cmd="move">Move</button><button class="b" data-cmd="rotate">Rotate</button><button class="b" data-cmd="scale">Scale</button><button class="b" data-cmd="pivot">Pivot</button><button class="b" data-cmd="round">Round</button><button class="b" data-cmd="edit">Verts</button><span class="sep"></span>
  <button class="b" data-ph="multi">Multi</button><button class="b" data-cmd="box">Box</button><button class="b" data-cmd="group">Group</button><button class="b" data-cmd="deep">Ungrouped</button><button class="b" data-cmd="animate">Anim</button><button class="b on" data-cmd="airshow">Air</button><span class="sep"></span>
  <button class="b" data-cmd="undo">Undo</button><button class="b" data-cmd="redo">Redo</button><button class="b" data-cmd="dup">Copy</button><button class="b" data-cmd="del">Delete</button><button class="b" data-cmd="focus">Focus</button><span class="sep"></span>
- <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Link</button><button class="b" data-cmd="collab">Collab</button><button class="b pri" data-cmd="expjson">Export</button><button class="b" data-cmd="phone">PC mode</button>
+ <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Link</button><button class="b" data-cmd="collab">Collab</button><button class="b" data-cmd="admin" hidden>🛡️ Admin</button><button class="b pri" data-cmd="expjson">Export</button><button class="b" data-cmd="phone">PC mode</button>
 </nav>
 </div>
 
@@ -314,6 +317,16 @@ body.phone #tut .tb{margin-top:5px;position:sticky;bottom:-6px;background:#fffaf
  </div>
 </div>
 <div id="cbbar" hidden></div>
+<div id="adbox" hidden></div>
+<div id="amodal" hidden>
+ <div class="card">
+  <h3>🛡️ Admin</h3>
+  <p class="mut" id="acount">Connecting…</p>
+  <div class="tools"><input id="abc" maxlength="300" placeholder="Message everyone…" autocomplete="off" style="flex:1;min-width:140px;width:auto"><button class="b pri" data-cmd="abcast">Send to all</button><button class="b" data-cmd="aupd">Tell everyone to update</button></div>
+  <ul id="alist" class="clist"></ul>
+  <div class="tools"><button class="b" data-cmd="aclose">Close</button></div>
+ </div>
+</div>
 <div id="upbar" hidden><span>✨ <b>miniblender got an update!</b> <span id="upnote" class="mut"></span></span><button class="b pri" data-cmd="upgo" id="upgo">Update</button><button class="b" data-cmd="uplater">Later</button></div>
 <input type="file" id="fOpen" accept=".json,application/json" hidden>
 <input type="file" id="fImp" accept=".obj" hidden>
@@ -2380,25 +2393,27 @@ async function cbClient(){
  if(CB.client)return CB.client;
  const c=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mb_'+CB.id+'_'+Math.random().toString(36).slice(2,5),clean:true,connectTimeout:10000,reconnectPeriod:4000,keepalive:30});
  CB.client=c;
- c.on('connect',()=>{c.subscribe(CB_LOBBY,{qos:0});if(CB.base)c.subscribe(CB.base+'/#',{qos:1});cbHi(true);if(!CB.code)cbStat('Online. Join a room or make one.');cbRender()});
+ c.on('connect',()=>{c.subscribe([CB_LOBBY,AD_ALL,adTopic(CB.id)],{qos:1});if(CB.base)c.subscribe(CB.base+'/#',{qos:1});cbHi(true);if(!CB.code)cbStat('Online. Join a room or make one.');cbRender()});
  c.on('reconnect',()=>cbStat('Reconnecting…'));
  c.on('error',()=>cbStat("Can't reach HiveMQ right now. (Inside Claude's preview this is blocked. Use miniblender.vercel.app.)"));
  c.on('message',(t,buf)=>{let m;try{m=JSON.parse(buf.toString())}catch(e){return}if(!m||m.f===CB.id)return;
-  if(t===CB_LOBBY)cbLobbyMsg(m);else if(CB.base&&t.startsWith(CB.base+'/'))cbRoomRaw(m)});
+  if(t===CB_LOBBY)cbLobbyMsg(m);else if(t===AD_ALL||t===adTopic(CB.id)){if(m.r)adReplyRx(m.f,m.r);else adRx(m)}else if(CB.base&&t.startsWith(CB.base+'/'))cbRoomRaw(m)});
  clearInterval(CB.hiT);CB.hiT=setInterval(()=>{cbHi(false);cbPrune();cbRender()},15000);
  return c;
 }
+function cbLob(fresh){let tut='';try{tut=TUT.on&&TUT.L!=null?LESSONS[TUT.L].name:''}catch(e){}
+ return JSON.stringify({f:CB.id,t:'hi',fresh:fresh?1:0,name:cbName(),room:CB.pub?CB.code:'',inRoom:CB.code?1:0,n:CB.code?CB.peers.size+1:0,proj:String(curName||'').slice(0,40),parts:partCount(),dev:phone?'Phone':'PC',ver:typeof MB_VER==='string'?MB_VER:'',tut})}
 function cbHi(fresh){
  const c=CB.client;if(!c||!c.connected)return;
- c.publish(CB_LOBBY,JSON.stringify({f:CB.id,t:'hi',fresh:fresh?1:0,name:cbName(),room:CB.pub?CB.code:'',inRoom:CB.code?1:0,n:CB.code?CB.peers.size+1:0}));
+ c.publish(CB_LOBBY,cbLob(fresh));
  if(CB.code)cbSend({t:'hi',again:CB.ready?1:0,...cbMe()});
 }
 function cbPrune(){const now=Date.now();for(const [k,p] of CB.lobby)if(now-p.seen>45000)CB.lobby.delete(k);for(const [k,p] of CB.peers)if(now-p.seen>45000)cbGone(k)}
 function cbLobbyMsg(m){
  if(m.t==='bye'){CB.lobby.delete(m.f);cbRender();return}
  if(m.t!=='hi')return;
- CB.lobby.set(m.f,{name:String(m.name||'Someone').slice(0,24),room:String(m.room||'').replace(/[^A-Z0-9]/g,'').slice(0,12),inRoom:!!m.inRoom,n:m.n|0,seen:Date.now()});
- if(m.fresh&&CB.client&&CB.client.connected)CB.client.publish(CB_LOBBY,JSON.stringify({f:CB.id,t:'hi',name:cbName(),room:CB.pub?CB.code:'',inRoom:CB.code?1:0,n:CB.code?CB.peers.size+1:0}));
+ CB.lobby.set(m.f,{name:String(m.name||'Someone').slice(0,24),room:String(m.room||'').replace(/[^A-Z0-9]/g,'').slice(0,12),inRoom:!!m.inRoom,n:m.n|0,proj:String(m.proj||'').slice(0,40),parts:m.parts|0,dev:String(m.dev||'').slice(0,8),ver:String(m.ver||'').slice(0,20),tut:String(m.tut||'').slice(0,20),seen:Date.now()});
+ if(m.fresh&&CB.client&&CB.client.connected)CB.client.publish(CB_LOBBY,cbLob(false));
  cbRender();
 }
 async function cbEnc(obj,key){const iv=crypto.getRandomValues(new Uint8Array(12));let raw=new TextEncoder().encode(JSON.stringify(obj)),z=0;
@@ -2625,7 +2640,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.03.4',MB_NOTE='Lessons on phones are smaller and fade away while you touch the model';
+const MB_VER='2026.12.03.5',MB_NOTE='The admin can now see who is online and help you build (only if you say yes)';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -2643,6 +2658,79 @@ Object.assign(CMD,{
 });
 setTimeout(checkUpdate,8000);setInterval(checkUpdate,4*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
+
+/* ---------- Admin: everyone auto-joins the global lobby; the admin's messages are signed (ECDSA) so nobody can fake them ---------- */
+const AD_PUB={kty:'EC',crv:'P-256',x:'Nraz-gwpyin4SPZ-uUfLqZ7L6MQCsxHYOLpgrkN2ah4',y:'UCqKEK9LxGD8vEyXmYbeU9iazzZUi3EwyQXl5cC9u14'};
+const AD_ALL='miniblender/v1/all',adTopic=id=>'miniblender/v1/u/'+id,ES={name:'ECDSA',hash:'SHA-256'};
+const AD={pub:null,priv:null,on:false,seen:new Set()};
+async function adInit(){
+ if(!window.crypto||!crypto.subtle)return;
+ try{AD.pub=await crypto.subtle.importKey('jwk',{...AD_PUB,ext:true},{name:'ECDSA',namedCurve:'P-256'},false,['verify'])}catch(e){return}
+ let raw='';try{raw=(localStorage.getItem('mb-admin-key')||'').trim()}catch(e){}
+ if(!raw)return;
+ try{
+  const j=raw.startsWith('{')?JSON.parse(raw):{d:raw};
+  AD.priv=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:AD_PUB.x,y:AD_PUB.y,d:j.d,ext:true},{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+  const t=new TextEncoder().encode('check'),sg=await crypto.subtle.sign(ES,AD.priv,t);
+  if(!await crypto.subtle.verify(ES,AD.pub,sg,t))throw 0;
+  AD.on=true;document.querySelectorAll('[data-cmd=admin]').forEach(b=>b.hidden=false);toast('🛡️ Admin mode on');
+ }catch(e){AD.priv=null;toast('That admin key is wrong')}
+}
+async function adSend(to,obj){
+ if(!AD.on)return;if(!CB.client||!CB.client.connected)return toast('Not connected to HiveMQ yet');
+ const p=JSON.stringify({...obj,to,from:CB.id,ts:Date.now(),n:Math.random().toString(36).slice(2,10)});
+ const s=b64(new Uint8Array(await crypto.subtle.sign(ES,AD.priv,new TextEncoder().encode(p))));
+ CB.client.publish(to==='all'?AD_ALL:adTopic(to),JSON.stringify({f:CB.id,p,s}),{qos:1});
+}
+async function adRx(m){
+ if(typeof m.p!=='string'||typeof m.s!=='string'||!AD.pub)return;
+ let ok=false;try{ok=await crypto.subtle.verify(ES,AD.pub,unb64(m.s),new TextEncoder().encode(m.p))}catch(e){}
+ if(!ok)return;let o;try{o=JSON.parse(m.p)}catch(e){return}
+ if(Math.abs(Date.now()-o.ts)>600000||AD.seen.has(o.n))return;AD.seen.add(o.n);
+ if(o.to!=='all'&&o.to!==CB.id)return;
+ if(o.t==='say')adShow('📣 Message from the admin',esc(String(o.text||'').slice(0,500)),[['OK']]);
+ else if(o.t==='update')adShow('✨ New version','The admin says miniblender got an update. Update now? (Your project is saved first.)',[['Update',()=>CMD.upgo()],['Later']]);
+ else if(o.t==='help')adShow('🛡️ The admin wants to help','They\'d like to join the project you have open and build with you. They will only see this project, and you can leave anytime with Collab → Leave room.',[['Allow',()=>adAllow(o.from)],['No thanks',()=>adReply(o.from,{t:'helpno'})]]);
+}
+function adShow(title,html,btns){
+ const b=$('#adbox');b.innerHTML=`<b>${title}</b><p>${html}</p><div class="tools"></div>`;
+ const row=b.querySelector('.tools');
+ for(const [label,fn] of btns){const k=document.createElement('button');k.className='b'+(row.children.length?'':' pri');k.textContent=label;k.onclick=()=>{b.hidden=true;if(fn)fn()};row.appendChild(k)}
+ b.hidden=false;
+}
+function adReply(to,r){const c=CB.client;if(c&&c.connected)c.publish(adTopic(to),JSON.stringify({f:CB.id,r}),{qos:1})}
+async function adAllow(admin){
+ if(CB.code&&!CB.ready)return toast('Still joining a room, try again in a second');
+ let code=CB.code;if(!code){code=cbCode();await cbJoin(code,false,true)}
+ adReply(admin,{t:'helpok',code,name:cbName()});toast('The admin is joining your project 👋');
+}
+function adReplyRx(f,r){
+ if(!AD.on||!r||typeof r!=='object')return;const who=(CB.lobby.get(f)||{}).name||'They';
+ if(r.t==='helpok'&&r.code){toast(who+' said yes! Joining their project…');$('#amodal').hidden=true;$('#cmodal').hidden=false;cbJoin(String(r.code),false,false)}
+ else if(r.t==='helpno')toast(who+' said no thanks');
+}
+function adRender(){
+ if(!AD.on||$('#amodal').hidden)return;
+ const now=Date.now(),L=[...CB.lobby.entries()].filter(([,p])=>now-p.seen<45000).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+ $('#acount').textContent=CB.client&&CB.client.connected?`${L.length} other${L.length===1?'':'s'} online right now`:'Connecting…';
+ $('#alist').innerHTML=L.map(([id,p])=>`<li><span><b>${esc(p.name)}</b> <span class="mut">${esc(p.dev||'')}${p.ver&&p.ver<MB_VER?' · old version':''}</span><br><span class="mut">${p.proj?'📁 '+esc(p.proj)+' · ':''}${p.parts|0} parts${p.tut?' · 🎓 '+esc(p.tut)+' lesson':''}${p.inRoom?' · 👥 in a room'+(p.room?' '+esc(p.room):''):''}</span></span><span class="tools" style="margin:0;flex-shrink:0"><button class="b pri" data-ah="${esc(id)}">Help build</button><button class="b" data-am="${esc(id)}">Message</button>${p.room?`<button class="b" data-room="${esc(p.room)}">Join room</button>`:''}</span></li>`).join('')||'<li class="mut">Nobody else is online right now.</li>';
+}
+setInterval(adRender,2000);
+Object.assign(CMD,{
+ admin:()=>{if(!AD.on)return;$('#amodal').hidden=false;cbClient().catch(()=>{});adRender()},
+ aclose:()=>{$('#amodal').hidden=true},
+ abcast:()=>{const t=$('#abc').value.trim();if(!t)return toast('Type a message first');adSend('all',{t:'say',text:t});$('#abc').value='';toast('Sent to everyone')},
+ aupd:()=>{adSend('all',{t:'update'});toast('Told everyone to update')}
+});
+$('#amodal').addEventListener('click',e=>{
+ if(e.target.id==='amodal')return $('#amodal').hidden=true;
+ const h=e.target.closest('[data-ah]'),m=e.target.closest('[data-am]'),r=e.target.closest('[data-room]');
+ const nm=id=>(CB.lobby.get(id)||{}).name||'them';
+ if(h){adSend(h.dataset.ah,{t:'help'});toast('Asked '+nm(h.dataset.ah)+'. Waiting for them to say yes…')}
+ if(m){const t=prompt('Message to '+nm(m.dataset.am));if(t&&t.trim()){adSend(m.dataset.am,{t:'say',text:t.trim()});toast('Sent')}}
+ if(r){$('#amodal').hidden=true;$('#cmodal').hidden=false;cbJoin(r.dataset.room,true,false)}
+});
+adInit();
 
 /* ---------- Animator: keyframes per part/group, saved with the project and exported in the model JSON ---------- */
 let animSpd=1,animOn=false,curAnim=null,animT=0,playing=false,lastTS=0,autoKey=true;

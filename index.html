@@ -76,6 +76,7 @@ footer{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padd
 .cdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
 #cbbar{position:fixed;top:64px;right:10px;z-index:8;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:60vw;pointer-events:none}
 #cbbar[hidden]{display:none}
+body.phone #cbbar{top:auto;bottom:calc(76px + env(safe-area-inset-bottom));right:8px;max-width:90vw}
 #upbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--panel);border:2px solid var(--acc);border-radius:12px;padding:8px 12px;box-shadow:0 8px 30px rgba(0,0,0,.35);max-width:calc(100vw - 20px);font-size:14px}
 #upbar[hidden]{display:none}
 #cbbar span,#cbbar button{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:12px;color:inherit}
@@ -1065,11 +1066,80 @@ const SHAPE={
   const out=[],seen=new Set();for(let t=0;t<I.length;t+=3){const a=re[I[t]],b=re[I[t+1]],c=re[I[t+2]];if(a===b||b===c||a===c)continue;
    const k=[a,b,c].sort((x,y)=>x-y).join('_');if(seen.has(k))continue;seen.add(k);out.push(a,b,c)}
   o.custom={p:P,i:out};shMsg=`${I.length/3} → ${out.length/3} triangles`;return null},
+ /* ---- Blender-style tools ---- */
+ subsurf(o,m,s){const r=SHAPE.subdiv(o,m);if(r===false)return false;SHAPE.smooth(o,Array.isArray(r)?r:m,Math.min(1,Math.abs(s)||.5));SHAPE.smooth(o,Array.isArray(r)?r:m,Math.min(1,Math.abs(s)||.5));return r},
+ spin(o,m,s,a,rise=0){const p=o.custom.p,I=o.custom.i,n=p.length/3,st=Math.max(3,Math.round(32*Math.min(4,Math.abs(s)))),A=s*2*Math.PI,b=(a+1)%3,c=(a+2)%3;
+  if(Math.abs(s)<.01)return toast('Set Strength: 1 = a full circle, 0.5 = half')||false;
+  const E=new Map();for(let t=0;t<I.length;t+=3)for(const [u,w] of [[I[t],I[t+1]],[I[t+1],I[t+2]],[I[t+2],I[t]]]){const k=u<w?u+'_'+w:w+'_'+u,r=E.get(k);E.set(k,r?{c:r.c+1,e:r.e}:{c:1,e:[u,w]})}
+  const bnd=[...E.values()].filter(e=>e.c===1).map(e=>e.e);
+  if(!bnd.length)return toast('Spin needs an open shape, like a Plane you shaped into an outline (a closed shape has no edges to sweep)')||false;
+  if(n*(st+1)>200000)return toast('Too detailed to spin. Simplify it first')||false;
+  const base=p.slice(0,n*3);
+  for(let k=1;k<=st;k++){const t=A*k/st,co=Math.cos(t),si=Math.sin(t),h=rise*k/st;for(let v=0;v<n;v++){const x=base[v*3+b],y=base[v*3+c],q=[0,0,0];q[a]=base[v*3+a]+h;q[b]=x*co-y*si;q[c]=x*si+y*co;p.push(q[0],q[1],q[2])}}
+  const out=[];
+  for(const [u,w] of bnd)for(let k=0;k<st;k++){const u0=k*n+u,w0=k*n+w,u1=u0+n,w1=w0+n;out.push(u0,w0,w1,u0,w1,u1,u0,w1,w0,u0,u1,w1)} // both sides so it never looks see-through
+  if(Math.abs(s)<.999||rise){for(let t=0;t<I.length;t+=3)out.push(I[t],I[t+1],I[t+2],st*n+I[t],st*n+I[t+2],st*n+I[t+1])}
+  o.custom.i=out;weld(o);shMsg=rise?'screwed':'spun '+Math.round(Math.abs(s)*360)+'°';return null},
+ screw(o,m,s,a){const B=bboxP(o.custom.p,null);return SHAPE.spin(o,m,s||2,a,(s||2)*Math.max(B.sz[a],Math.max(...B.sz)*.6,.2))},
+ mirror(o,m,s,a){const p=o.custom.p,I=o.custom.i,n=p.length/3;for(let v=0;v<n;v++){p.push(p[v*3],p[v*3+1],p[v*3+2]);p[(n+v)*3+a]*=-1}
+  const out=I.slice();for(let t=0;t<I.length;t+=3)out.push(n+I[t],n+I[t+2],n+I[t+1]);o.custom.i=out;weld(o);shMsg='mirrored across the pivot on '+'XYZ'[a];return null},
+ loopcut(o,m,s,a){const B=bboxP(o.custom.p,m),pos=B.mn[a]+B.sz[a]*Math.max(.02,Math.min(.98,Math.abs(s)));const n=cutPlane(o,a,pos,0);shMsg=n?'cut at '+Math.round(Math.abs(s)*100)+'% along '+'XYZ'[a]:'nothing crossed the cut';return null},
+ bisect(o,m,s,a){const B=bboxP(o.custom.p,null),pos=B.mn[a]+B.sz[a]*Math.max(.02,Math.min(.98,Math.abs(s)));cutPlane(o,a,pos,s>=0?1:-1);SHAPE.fill(o);shMsg=(s>=0?'top':'bottom')+' cut off and the hole filled';return null},
+ fill(o){const p=o.custom.p,I=o.custom.i,E=new Map();
+  for(let t=0;t<I.length;t+=3)for(const [u,w] of [[I[t],I[t+1]],[I[t+1],I[t+2]],[I[t+2],I[t]]]){const k=u<w?u+'_'+w:w+'_'+u,r=E.get(k);E.set(k,r?{c:r.c+1,e:r.e}:{c:1,e:[u,w]})}
+  const nxt=new Map();for(const {c,e:[u,w]} of E.values())if(c===1)nxt.set(w,u);
+  const out=I.slice(),used=new Set();let holes=0;
+  for(const s0 of nxt.keys()){if(used.has(s0))continue;const loop=[];let v=s0;while(v!==undefined&&!used.has(v)){used.add(v);loop.push(v);v=nxt.get(v)}
+   if(loop.length<3||v!==s0)continue;holes++;const c=[0,0,0];for(const q of loop)for(let i=0;i<3;i++)c[i]+=p[q*3+i]/loop.length;const ci=p.length/3;p.push(c[0],c[1],c[2]);
+   for(let k=0;k<loop.length;k++)out.push(loop[k],loop[(k+1)%loop.length],ci)}
+  o.custom.i=out;shMsg=holes?holes+' hole'+(holes>1?'s':'')+' filled':'no holes found';return null},
+ mergedist(o,m,s){const p=o.custom.p,I=o.custom.i,n=p.length/3,B=bboxP(p,null),d=Math.max(1e-4,Math.abs(s)*.05*Math.max(...B.sz,1e-3)),map=new Map(),acc=[],re=new Int32Array(n);
+  for(let v=0;v<n;v++){if(!W(m,v)){const id=acc.length;acc.push([p[v*3],p[v*3+1],p[v*3+2],1]);re[v]=id;continue}
+   const k=[0,1,2].map(i=>Math.round(p[v*3+i]/d)).join(',');let id=map.get(k);if(id===undefined){id=acc.length;map.set(k,id);acc.push([0,0,0,0])}const A=acc[id];A[0]+=p[v*3];A[1]+=p[v*3+1];A[2]+=p[v*3+2];A[3]++;re[v]=id}
+  const P=[];for(const A of acc)P.push(A[0]/A[3],A[1]/A[3],A[2]/A[3]);const out=[];
+  for(let t=0;t<I.length;t+=3){const a=re[I[t]],b=re[I[t+1]],c=re[I[t+2]];if(a!==b&&b!==c&&a!==c)out.push(a,b,c)}
+  o.custom={p:P,i:out};shMsg=(n-P.length)+' points merged';return null},
+ wireframe(o,m,s){const p=o.custom.p,I=o.custom.i,B=bboxP(p,null),r=Math.max(.002,Math.abs(s)*.02*Math.max(...B.sz,.1)),E=new Map();
+  for(let t=0;t<I.length;t+=3)for(const [u,w] of [[I[t],I[t+1]],[I[t+1],I[t+2]],[I[t+2],I[t]]]){const k=u<w?u+'_'+w:w+'_'+u;if(!E.has(k))E.set(k,[u,w])}
+  if(E.size>5000)return toast('Too many edges for Wireframe. Simplify it first')||false;
+  const P=[],O=[],V=v=>[p[v*3],p[v*3+1],p[v*3+2]];
+  for(const [u,w] of E.values()){const A=V(u),Bv=V(w),d=[Bv[0]-A[0],Bv[1]-A[1],Bv[2]-A[2]],L=Math.hypot(...d);if(L<1e-6)continue;for(let i=0;i<3;i++)d[i]/=L;
+   const ref=Math.abs(d[1])<.9?[0,1,0]:[1,0,0],e1=[d[1]*ref[2]-d[2]*ref[1],d[2]*ref[0]-d[0]*ref[2],d[0]*ref[1]-d[1]*ref[0]],l1=Math.hypot(...e1);for(let i=0;i<3;i++)e1[i]/=l1;
+   const e2=[d[1]*e1[2]-d[2]*e1[1],d[2]*e1[0]-d[0]*e1[2],d[0]*e1[1]-d[1]*e1[0]],b0=P.length/3;
+   for(const C of [A,Bv])for(let k=0;k<4;k++){const th=k*Math.PI/2+Math.PI/4,cs=Math.cos(th)*r,sn=Math.sin(th)*r;P.push(C[0]+e1[0]*cs+e2[0]*sn,C[1]+e1[1]*cs+e2[1]*sn,C[2]+e1[2]*cs+e2[2]*sn)}
+   for(let k=0;k<4;k++){const P0=b0+k,P1=b0+(k+1)%4,Q0=P0+4,Q1=P1+4;O.push(P0,P1,Q0,P1,Q1,Q0)}}
+  o.custom={p:P,i:O};shMsg=E.size+' edges turned into struts';return null},
  inset(o,m,s){const r=SHAPE.extrude(o,m,0);if(r===false)return false;const p=o.custom.p,c=[0,0,0];let k=0; // new face inside the picked one, ready to extrude
   for(let v=0;v<r.length;v++)if(r[v]){for(let i=0;i<3;i++)c[i]+=p[v*3+i];k++}for(let i=0;i<3;i++)c[i]/=k||1;
   const f=Math.max(.02,1-Math.min(.98,Math.abs(s)));for(let v=0;v<r.length;v++)if(r[v])for(let i=0;i<3;i++)p[v*3+i]=c[i]+(p[v*3+i]-c[i])*f;return r}
 };
 let shMsg='';
+/* slice every triangle crossing the plane (axis a = pos); keep: 0 all, 1 below, -1 above */
+function cutPlane(o,a,pos,keep){const p=o.custom.p,I=o.custom.i,out=[],em=new Map(),eps=1e-6,d=v=>p[v*3+a]-pos,side=v=>{const x=d(v);return x>eps?1:x<-eps?-1:0};
+ const X=(u,w)=>{const k=u<w?u+'_'+w:w+'_'+u;let n=em.get(k);if(n===undefined){const t=d(u)/(d(u)-d(w));n=p.length/3;for(let i=0;i<3;i++)p.push(p[u*3+i]+(p[w*3+i]-p[u*3+i])*t);em.set(k,n)}return n};
+ const emit=(A,B,C)=>{if(keep){const cs=(d(A)+d(B)+d(C))/3;if(keep>0&&cs>eps)return;if(keep<0&&cs<-eps)return}out.push(A,B,C)};
+ for(let t=0;t<I.length;t+=3){const T=[I[t],I[t+1],I[t+2]],S=T.map(side);
+  if(!S.includes(1)||!S.includes(-1)){emit(T[0],T[1],T[2]);continue}
+  const z=S.indexOf(0);
+  if(z>=0){const A=T[z],B=T[(z+1)%3],C=T[(z+2)%3],M=X(B,C);emit(A,B,M);emit(A,M,C);continue}
+  let i=0;for(;i<3;i++)if(S[i]!==S[(i+1)%3]&&S[i]!==S[(i+2)%3])break;
+  const A=T[i],B=T[(i+1)%3],C=T[(i+2)%3],M1=X(A,B),M2=X(C,A);emit(A,M1,M2);emit(M1,B,C);emit(M1,C,M2)}
+ o.custom.i=out;return em.size}
+/* split one part into separate parts wherever pieces aren't connected */
+function separateParts(){
+ const o=cur();if(!o||isG(o))return toast('Select a part first');if(edit)exitEdit(true);
+ makeEditable(o);weld(o);const p=o.custom.p,I=o.custom.i,n=p.length/3,par=new Int32Array(n).map((_,i)=>i),f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
+ for(let t=0;t<I.length;t+=3){const a=f(I[t]),b=f(I[t+1]),c=f(I[t+2]);par[b]=a;par[f(c)]=a}
+ const groups=new Map();for(let t=0;t<I.length;t+=3){const r=f(I[t]);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(I[t],I[t+1],I[t+2])}
+ if(groups.size<2){replaceGeo(o);commit();return toast('It is already one connected piece')}
+ if(groups.size>60)return toast(`That would make ${groups.size} parts. Too many!`);
+ const parts=[...groups.values()].map(T=>{const re=new Map(),P=[],Q=[];for(const v of T){let k=re.get(v);if(k===undefined){k=P.length/3;re.set(v,k);P.push(p[v*3],p[v*3+1],p[v*3+2])}Q.push(k)}return{p:P,i:Q}});
+ o.custom=parts[0];const at=objs.indexOf(o);
+ parts.slice(1).forEach((c,k)=>{const q=JSON.parse(JSON.stringify(o));q.id=nid++;q.name=uniqueName(o.name+' '+(k+2));q.custom=c;objs.splice(at+1+k,0,q)});
+ rebuildAll();select(o.id);commit();toast('Split into '+parts.length+' parts');
+}
+function pickSide(){if(!edit||!ed)return toast('Open Edit verts first');const ra=ed.pts.geometry.attributes.position,get=[g=>ra.getX(g),g=>ra.getY(g),g=>ra.getZ(g)][shAx];
+ ed.s=new Set();ed.groups.forEach((_,g)=>{const v=get(g);if(shAmt>=0?v>1e-4:v<-1e-4)ed.s.add(g)});vertGizmo();updVcount();toast('Picked the '+(shAmt>=0?'+':'-')+'XYZ'[shAx]+' side')}
 /* vertex-pick helpers: grow, linked, invert */
 function edAdj(){const geo=ed.m.geometry,pa=geo.attributes.position,ix=geo.index,vg=new Int32Array(pa.count);ed.groups.forEach((g,gi)=>g.forEach(i=>vg[i]=gi));
  const nb=ed.groups.map(()=>new Set()),n=ix?ix.count:pa.count,at=t=>vg[ix?ix.getX(t):t];
@@ -1077,7 +1147,7 @@ function edAdj(){const geo=ed.m.geometry,pa=geo.attributes.position,ix=geo.index
 function selGrow(){if(!ed||!ed.s.size)return toast('Pick some vertices first');const nb=edAdj();for(const g of [...ed.s])nb[g].forEach(x=>ed.s.add(x));vertGizmo()}
 function selLinked(){if(!ed||!ed.s.size)return toast('Pick a vertex first');const nb=edAdj(),q=[...ed.s];while(q.length){const g=q.pop();for(const x of nb[g])if(!ed.s.has(x)){ed.s.add(x);q.push(x)}}vertGizmo();toast('Picked everything connected')}
 function selInvert(){if(!ed)return;const s=new Set();ed.groups.forEach((_,g)=>{if(!ed.s.has(g))s.add(g)});ed.s=s;vertGizmo()}
-const WELD=new Set(['inflate','smooth','subdiv','extrude','inset','symmetrize','solidify','simplify']),NEEDSEL=new Set(['extrude','flat','inset']),WHOLE=new Set(['symmetrize','solidify','simplify']);
+const WELD=new Set(['inflate','smooth','subdiv','extrude','inset','symmetrize','solidify','simplify','subsurf','spin','screw','mirror','loopcut','bisect','fill','mergedist','wireframe']),NEEDSEL=new Set(['extrude','flat','inset']),WHOLE=new Set(['symmetrize','solidify','simplify','spin','screw','mirror','bisect','fill','wireframe']);
 function shapeOp(key,label,ax){
  const o=cur();if(!o||isG(o))return toast('Select a part first');
  const was=edit;let keys=null;
@@ -1108,6 +1178,9 @@ const shapeUI=inEdit=>`
  <h3 class="s">More shaping</h3>
  <div class="tools"><button class="b" data-cmd="sh_squash">Squash/Stretch</button><button class="b" data-cmd="sh_bulge">Bulge</button><button class="b" data-cmd="sh_wave">Wave</button><button class="b" data-cmd="sh_shear">Shear</button><button class="b" data-cmd="sh_melt">Melt</button><button class="b" data-cmd="sh_ripple">Ripple</button><button class="b" data-cmd="sh_cylinderize">Cylinderize</button><button class="b" data-cmd="sh_blockify">Blockify</button><button class="b" data-cmd="sh_cut">Cut flat</button></div>
  <div class="tools"><button class="b" data-cmd="sh_symmetrize">Symmetrize</button><button class="b" data-cmd="sh_solidify">Solidify</button><button class="b" data-cmd="sh_simplify">Simplify</button></div>
+ <h3 class="s">Blender tools</h3>
+ <div class="tools"><button class="b" data-cmd="sh_subsurf">Subdivision Surface</button><button class="b" data-cmd="sh_loopcut">Loop cut</button><button class="b" data-cmd="sh_bisect">Bisect</button><button class="b" data-cmd="sh_fill">Fill holes</button><button class="b" data-cmd="sh_spin">Spin</button><button class="b" data-cmd="sh_screw">Screw</button><button class="b" data-cmd="sh_mirror">Mirror</button><button class="b" data-cmd="sh_mergedist">Merge by distance</button><button class="b" data-cmd="sh_wireframe">Wireframe</button><button class="b" data-cmd="separate">Separate loose parts</button>${inEdit?'<button class="b" data-cmd="pickside">Pick + side</button>':''}</div>
+ <p class="mut"><b>Subdivision Surface</b> adds detail and rounds it off (Strength = how smooth). <b>Loop cut</b> slices a new ring of points at Strength % along the axis, so you can shape that spot. <b>Bisect</b> chops off the top at Strength % (negative: the bottom) and closes the hole. <b>Spin</b> sweeps an open outline round the pivot (Strength 1 = full circle) for vases, bottles, wheels; <b>Screw</b> does it while rising (Strength = turns) for springs and threads. <b>Mirror</b> adds a flipped copy across the pivot. <b>Merge by distance</b> joins points that are close together. <b>Wireframe</b> turns every edge into a thin bar. <b>Separate</b> splits pieces that aren't touching into their own parts.</p>
  ${inEdit?`<label class="f"><span>Soft radius</span><input type="number" id="softR" step="0.1" min="0" value="${softR}"></label><p class="mut">Soft radius above 0 makes nearby points follow when you drag, for smooth bumps and dents. Extrude uses Strength as the distance. Inset makes a smaller face inside the picked one (Strength = how much smaller) — then Extrude it in or out for panels, grooves and vents.</p>`:'<p class="mut">Each click applies once. Negative strength goes the other way. Subdivide then Smooth makes things rounder.</p>'}
  <p class="mut"><b>Squash/Stretch</b> keeps the volume. <b>Bulge</b> fattens the middle (negative pinches it). <b>Cut flat</b> slices off the top (negative: bottom). <b>Blockify</b> snaps to a grid (Strength × 0.2). <b>Symmetrize</b> copies the + side over the pivot to the − side (negative: the other way). <b>Solidify</b> gives a flat part thickness (Strength × 0.1). <b>Simplify</b> cuts triangles to make files smaller — higher Strength = simpler. Wave, Melt, Ripple and the rest go along the axis you pick. Most shapes need some detail to bend nicely: Subdivide first if it looks blocky.</p>`;
 function updVcount(){const e=$('#vcount');if(e&&ed)e.textContent=ed.s.size+' of '+ed.groups.length+' vertices picked'}
@@ -1766,7 +1839,7 @@ const CMD={
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
  sh_squash:()=>shapeOp('squash','Squash/Stretch'),sh_bulge:()=>shapeOp('bulge','Bulge'),sh_wave:()=>shapeOp('wave','Wave'),sh_shear:()=>shapeOp('shear','Shear'),sh_melt:()=>shapeOp('melt','Melt'),sh_ripple:()=>shapeOp('ripple','Ripple'),
  sh_cylinderize:()=>shapeOp('cylinderize','Cylinderize'),sh_blockify:()=>shapeOp('blockify','Blockify'),sh_cut:()=>shapeOp('cut','Cut flat'),sh_symmetrize:()=>shapeOp('symmetrize','Symmetrize'),sh_solidify:()=>shapeOp('solidify','Solidify'),sh_simplify:()=>shapeOp('simplify','Simplify'),
- sh_inset:()=>shapeOp('inset','Inset'),text3d:addText,array:makeArray,kbow:()=>addBow(true),karrow:()=>addBow(false),frose:()=>addFlower('rose'),ftulip:()=>addFlower('tulip'),fdaisy:()=>addFlower('daisy'),stuffs:()=>{const p=$('#stuffP');p.hidden=!p.hidden},deep:toggleDeep,bgreset:()=>{setBg('');toast('Background reset')},addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
+ sh_inset:()=>shapeOp('inset','Inset'),sh_subsurf:()=>shapeOp('subsurf','Subdivision Surface'),sh_loopcut:()=>shapeOp('loopcut','Loop cut'),sh_bisect:()=>shapeOp('bisect','Bisect'),sh_fill:()=>shapeOp('fill','Fill holes'),sh_spin:()=>shapeOp('spin','Spin'),sh_screw:()=>shapeOp('screw','Screw'),sh_mirror:()=>shapeOp('mirror','Mirror'),sh_mergedist:()=>shapeOp('mergedist','Merge by distance'),sh_wireframe:()=>shapeOp('wireframe','Wireframe'),separate:separateParts,pickside:pickSide,text3d:addText,array:makeArray,kbow:()=>addBow(true),karrow:()=>addBow(false),frose:()=>addFlower('rose'),ftulip:()=>addFlower('tulip'),fdaisy:()=>addFlower('daisy'),stuffs:()=>{const p=$('#stuffP');p.hidden=!p.hidden},deep:toggleDeep,bgreset:()=>{setBg('');toast('Background reset')},addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
  scb_raise:()=>setBrush('raise'),scb_dent:()=>setBrush('dent'),scb_smooth:()=>setBrush('smooth'),scb_flatten:()=>setBrush('flatten'),scb_pinch:()=>setBrush('pinch'),vgrow:selGrow,vlinked:selLinked,vinvert:selInvert,
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
  airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},
@@ -2640,7 +2713,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.03.5',MB_NOTE='The admin can now see who is online and help you build (only if you say yes)';
+const MB_VER='2026.12.03.6',MB_NOTE='10 new Blender tools: Subdivision Surface, Loop cut, Bisect, Spin, Screw, Wireframe and more';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){

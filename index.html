@@ -1109,6 +1109,15 @@ const SHAPE={
    for(const C of [A,Bv])for(let k=0;k<4;k++){const th=k*Math.PI/2+Math.PI/4,cs=Math.cos(th)*r,sn=Math.sin(th)*r;P.push(C[0]+e1[0]*cs+e2[0]*sn,C[1]+e1[1]*cs+e2[1]*sn,C[2]+e1[2]*cs+e2[2]*sn)}
    for(let k=0;k<4;k++){const P0=b0+k,P1=b0+(k+1)%4,Q0=P0+4,Q1=P1+4;O.push(P0,P1,Q0,P1,Q1,Q0)}}
   o.custom={p:P,i:O};shMsg=E.size+' edges turned into struts';return null},
+ bevel(o,m,s){const B=bboxP(o.custom.p,null),dl=Math.max(1e-3,Math.min(...B.sz.filter(x=>x>1e-6),1e9)/2*Math.min(.95,Math.abs(s)));
+  for(let a=0;a<3;a++){if(B.sz[a]<dl*2.05)continue;for(const f of [1,.4]){cutPlane(o,a,B.mn[a]+dl*f,0);cutPlane(o,a,B.mx[a]-dl*f,0)}}
+  const p=o.custom.p,lo=B.mn.map(v=>v+dl),hi=B.mx.map(v=>v-dl);
+  for(let v=0;v<p.length/3;v++){const q=[0,1,2].map(i=>Math.max(lo[i],Math.min(hi[i],p[v*3+i]))),d=[0,1,2].map(i=>p[v*3+i]-q[i]),L=Math.hypot(...d);
+   if(L>1e-9&&[0,1,2].filter(i=>Math.abs(d[i])>1e-9).length>1)for(let i=0;i<3;i++)p[v*3+i]=q[i]+d[i]/L*dl}
+  weld(o);shMsg='corners rounded by '+r4(dl);return null},
+ spikes(o,m,s){const p=o.custom.p,Nn=vNormals(p,o.custom.i),B=bboxP(p,null),len=s*.3*Math.max(...B.sz);let k=0;
+  for(let v=0;v<p.length/3;v++){if(!W(m,v))continue;const h=Math.abs(Math.sin(p[v*3]*12.9898+p[v*3+1]*78.233+p[v*3+2]*37.719)*43758.5453)%1;if(h>.35)continue;k++;
+   for(let i=0;i<3;i++)p[v*3+i]+=Nn[v*3+i]*len}shMsg=k+' spikes'+(k<6?' (Subdivide first for more)':'');},
  inset(o,m,s){const r=SHAPE.extrude(o,m,0);if(r===false)return false;const p=o.custom.p,c=[0,0,0];let k=0; // new face inside the picked one, ready to extrude
   for(let v=0;v<r.length;v++)if(r[v]){for(let i=0;i<3;i++)c[i]+=p[v*3+i];k++}for(let i=0;i<3;i++)c[i]/=k||1;
   const f=Math.max(.02,1-Math.min(.98,Math.abs(s)));for(let v=0;v<r.length;v++)if(r[v])for(let i=0;i<3;i++)p[v*3+i]=c[i]+(p[v*3+i]-c[i])*f;return r}
@@ -1125,6 +1134,69 @@ function cutPlane(o,a,pos,keep){const p=o.custom.p,I=o.custom.i,out=[],em=new Ma
   let i=0;for(;i<3;i++)if(S[i]!==S[(i+1)%3]&&S[i]!==S[(i+2)%3])break;
   const A=T[i],B=T[(i+1)%3],C=T[(i+2)%3],M1=X(A,B),M2=X(C,A);emit(A,M1,M2);emit(M1,B,C);emit(M1,C,M2)}
  o.custom.i=out;return em.size}
+/* ---------- arrange tools (work on whole parts in the world) ---------- */
+function cloneTree(o){const src=[o,...(isG(o)?descOf(o.id):[])],idMap=new Map(),copies=src.map(x=>{const c=JSON.parse(JSON.stringify(x));idMap.set(x.id,c.id=nid++);c.lock=false;return c});
+ copies.forEach((c,i)=>{if(i)c.parent=idMap.get(c.parent);if(c.airTarget!=null&&idMap.has(c.airTarget))c.airTarget=idMap.get(c.airTarget);if(Array.isArray(c.airTargets))c.airTargets=c.airTargets.map(id=>idMap.get(id)??id)});
+ copies[0].name=uniqueName(o.name);objs.push(...copies);return copies[0]}
+const topSel=()=>[...msel].filter(id=>byId(id)&&!ancestors(byId(id)).some(a=>msel.has(a.id)));
+const wbox=id=>{const m=N(id);m.updateWorldMatrix(true,true);return new THREE.Box3().setFromObject(m)};
+function moveWorld(o,d){const m=N(o.id),w=m.getWorldPosition(new THREE.Vector3()).add(d),l=m.parent.worldToLocal(w);o.pos=[l.x,l.y,l.z].map(r4)}
+const AXV=a=>new THREE.Vector3(a===0?1:0,a===1?1:0,a===2?1:0);
+function circleArray(){
+ if(edit)exitEdit();const o=cur();if(!o)return toast('Select a part first');
+ if(Math.hypot(...o.pos.filter((_,i)=>i!==shAx))<1e-3)return toast('Move it away from the centre first. The copies go round the centre ('+'XYZ'[shAx]+' axis).');
+ const n=Math.round(+prompt('How many in the circle (including this one)?','8')||0);if(n<2)return;if(n>120)return toast('120 max');
+ const ax=AXV(shAx),made=[o.id];
+ for(let k=1;k<n;k++){const th=k*2*Math.PI/n,c=cloneTree(o),q=new THREE.Quaternion().setFromEuler(new THREE.Euler(...o.rot.map(d=>d*D2R)));
+  q.premultiply(new THREE.Quaternion().setFromAxisAngle(ax,th));const e=new THREE.Euler().setFromQuaternion(q);
+  c.pos=new THREE.Vector3(...o.pos).applyAxisAngle(ax,th).toArray().map(r4);c.rot=[e.x,e.y,e.z].map(v=>r4(v*R2D));made.push(c.id)}
+ rebuildAll();msel=new Set(made);select(o.id);commit();toast(n+' in a circle round '+'XYZ'[shAx]);
+}
+function alignSel(mode){
+ if(edit)exitEdit();const t=topSel(),act=sel;if(t.length<2||act==null)return toast('Select 2+ parts (Shift-click). They line up with the last one you clicked.');
+ const a=shAx,k=['x','y','z'][a],T=wbox(act),tv=mode==='min'?T.min[k]:mode==='max'?T.max[k]:(T.min[k]+T.max[k])/2;
+ for(const id of t){if(id===act)continue;const b=wbox(id),v=mode==='min'?b.min[k]:mode==='max'?b.max[k]:(b.min[k]+b.max[k])/2,d=new THREE.Vector3();d[k]=tv-v;moveWorld(byId(id),d)}
+ rebuildAll();select(act);commit();toast('Lined up '+(mode==='mid'?'centres':mode==='min'?'low sides':'high sides')+' on '+'XYZ'[a]);
+}
+function distribute(){
+ if(edit)exitEdit();const t=topSel();if(t.length<3)return toast('Select 3+ parts to space them evenly');
+ const k=['x','y','z'][shAx],c=id=>{const b=wbox(id);return(b.min[k]+b.max[k])/2},L=t.map(id=>({id,c:c(id)})).sort((x,y)=>x.c-y.c),a=L[0].c,b=L[L.length-1].c;
+ L.forEach((e,i)=>{const d=new THREE.Vector3();d[k]=a+(b-a)*i/(L.length-1)-e.c;moveWorld(byId(e.id),d)});
+ rebuildAll();select(sel);commit();toast('Spaced evenly along '+'XYZ'[shAx]);
+}
+function dropOnto(){
+ if(edit)exitEdit();const o=cur();if(!o)return toast('Select a part first');
+ const mine=new Set([o.id,...descOf(o.id).map(x=>x.id)]),others=[...meshes.entries()].filter(([id,m])=>!mine.has(id)&&m.visible).map(([,m])=>m);
+ const b=wbox(o.id),rc=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);let top=0;
+ for(const [fx,fz] of [[.5,.5],[.2,.2],[.8,.2],[.2,.8],[.8,.8]]){rc.set(new THREE.Vector3(b.min.x+(b.max.x-b.min.x)*fx,b.min.y+.001,b.min.z+(b.max.z-b.min.z)*fz),down);const h=rc.intersectObjects(others,true)[0];if(h)top=Math.max(top,h.point.y)}
+ moveWorld(o,new THREE.Vector3(0,top-b.min.y,0));rebuildAll();select(o.id);commit();toast(top>0?'Dropped onto the part below':'Nothing below, so it went to the floor');
+}
+function otherSel(){const t=topSel().filter(id=>id!==sel);return t.length===1?byId(t[0]):null}
+function shrinkwrap(){
+ if(edit)exitEdit();const tg=cur(),o=otherSel();if(!o||isG(o)||!tg)return toast('Click the part to wrap, then Shift-click the part to wrap it onto');
+ makeEditable(o);replaceGeo(o);const m=N(o.id),tm=N(tg.id);m.updateWorldMatrix(true,true);tm.updateWorldMatrix(true,true);
+ const inv=m.matrixWorld.clone().invert(),cb=wbox(tg.id).getCenter(new THREE.Vector3()),rc=new THREE.Raycaster(),p=o.custom.p,f=Math.min(1,Math.abs(shAmt)*2);let hit=0;
+ for(let v=0;v<p.length/3;v++){const w=new THREE.Vector3(p[v*3],p[v*3+1],p[v*3+2]).applyMatrix4(m.matrixWorld),d=cb.clone().sub(w);if(d.lengthSq()<1e-12)continue;d.normalize();
+  rc.set(w,d);let h=rc.intersectObject(tm,true)[0];if(!h){rc.set(w,d.clone().negate());h=rc.intersectObject(tm,true)[0]}if(!h)continue;hit++;
+  const t=w.lerp(h.point,f).applyMatrix4(inv);p[v*3]=t.x;p[v*3+1]=t.y;p[v*3+2]=t.z}
+ o.custom.p=p.map(r4);replaceGeo(o);select(o.id);commit();toast(hit+' points wrapped onto '+(tg.name||'it'));
+}
+function scatterOnto(){
+ if(edit)exitEdit();const tg=cur(),o=otherSel();if(!o||!tg)return toast('Click the part to copy, then Shift-click the part to scatter it onto');
+ const n=Math.round(+prompt('How many copies to scatter?','12')||0);if(n<1)return;if(n>300)return toast('300 max');
+ const tris=[];let area=0;N(tg.id).updateWorldMatrix(true,true);
+ N(tg.id).traverse(ch=>{if(!ch.isMesh||!ch.geometry||!ch.visible)return;const g=ch.geometry,pa=g.attributes.position,ix=g.index,cnt=ix?ix.count:pa.count,V=i=>new THREE.Vector3().fromBufferAttribute(pa,ix?ix.getX(i):i).applyMatrix4(ch.matrixWorld);
+  for(let t=0;t+2<cnt;t+=3){const a=V(t),b=V(t+1),c=V(t+2),A=b.clone().sub(a).cross(c.clone().sub(a)).length()/2;if(A<1e-9)continue;area+=A;tris.push({a,b,c,A,acc:area})}});
+ if(!tris.length)return toast('Nothing to scatter onto');
+ const par=N(o.id).parent;par.updateWorldMatrix(true,false);const pq=par.getWorldQuaternion(new THREE.Quaternion()).invert(),bq=N(o.id).getWorldQuaternion(new THREE.Quaternion()),up=new THREE.Vector3(0,1,0),made=[o.id];
+ for(let k=0;k<n;k++){const r=Math.random()*area;let lo=0,hi=tris.length-1;while(lo<hi){const md=(lo+hi)>>1;if(tris[md].acc<r)lo=md+1;else hi=md}const T=tris[lo];
+  let u=Math.random(),v=Math.random();if(u+v>1){u=1-u;v=1-v}const P=T.a.clone().addScaledVector(T.b.clone().sub(T.a),u).addScaledVector(T.c.clone().sub(T.a),v),nrm=T.b.clone().sub(T.a).cross(T.c.clone().sub(T.a)).normalize();
+  const c=cloneTree(o),q=new THREE.Quaternion().setFromUnitVectors(up,nrm).multiply(new THREE.Quaternion().setFromAxisAngle(up,Math.random()*Math.PI*2)).multiply(bq),lq=pq.clone().multiply(q),e=new THREE.Euler().setFromQuaternion(lq),lp=par.worldToLocal(P.clone());
+  c.pos=[lp.x,lp.y,lp.z].map(r4);c.rot=[e.x,e.y,e.z].map(x=>r4(x*R2D));made.push(c.id)}
+ rebuildAll();msel=new Set(made);sel=null;select(o.id);commit();toast(n+' copies scattered (they stand up along the surface)');
+}
+function pickRandom(){if(!edit||!ed)return toast('Open Edit verts first');const f=Math.max(.02,Math.min(1,Math.abs(shAmt)));ed.s=new Set();ed.groups.forEach((_,g)=>{if(Math.random()<f)ed.s.add(g)});vertGizmo();updVcount();toast('Picked about '+Math.round(f*100)+'% at random (Strength)')}
+function pickShrink(){if(!edit||!ed||!ed.s.size)return toast('Pick some vertices first');const nb=edAdj(),drop=[...ed.s].filter(g=>[...nb[g]].some(x=>!ed.s.has(x)));drop.forEach(g=>ed.s.delete(g));vertGizmo();updVcount()}
 /* split one part into separate parts wherever pieces aren't connected */
 function separateParts(){
  const o=cur();if(!o||isG(o))return toast('Select a part first');if(edit)exitEdit(true);
@@ -1147,7 +1219,7 @@ function edAdj(){const geo=ed.m.geometry,pa=geo.attributes.position,ix=geo.index
 function selGrow(){if(!ed||!ed.s.size)return toast('Pick some vertices first');const nb=edAdj();for(const g of [...ed.s])nb[g].forEach(x=>ed.s.add(x));vertGizmo()}
 function selLinked(){if(!ed||!ed.s.size)return toast('Pick a vertex first');const nb=edAdj(),q=[...ed.s];while(q.length){const g=q.pop();for(const x of nb[g])if(!ed.s.has(x)){ed.s.add(x);q.push(x)}}vertGizmo();toast('Picked everything connected')}
 function selInvert(){if(!ed)return;const s=new Set();ed.groups.forEach((_,g)=>{if(!ed.s.has(g))s.add(g)});ed.s=s;vertGizmo()}
-const WELD=new Set(['inflate','smooth','subdiv','extrude','inset','symmetrize','solidify','simplify','subsurf','spin','screw','mirror','loopcut','bisect','fill','mergedist','wireframe']),NEEDSEL=new Set(['extrude','flat','inset']),WHOLE=new Set(['symmetrize','solidify','simplify','spin','screw','mirror','bisect','fill','wireframe']);
+const WELD=new Set(['inflate','smooth','subdiv','extrude','inset','symmetrize','solidify','simplify','subsurf','spin','screw','mirror','loopcut','bisect','fill','mergedist','wireframe','bevel','spikes']),NEEDSEL=new Set(['extrude','flat','inset']),WHOLE=new Set(['symmetrize','solidify','simplify','spin','screw','mirror','bisect','fill','wireframe']);
 function shapeOp(key,label,ax){
  const o=cur();if(!o||isG(o))return toast('Select a part first');
  const was=edit;let keys=null;
@@ -1179,8 +1251,11 @@ const shapeUI=inEdit=>`
  <div class="tools"><button class="b" data-cmd="sh_squash">Squash/Stretch</button><button class="b" data-cmd="sh_bulge">Bulge</button><button class="b" data-cmd="sh_wave">Wave</button><button class="b" data-cmd="sh_shear">Shear</button><button class="b" data-cmd="sh_melt">Melt</button><button class="b" data-cmd="sh_ripple">Ripple</button><button class="b" data-cmd="sh_cylinderize">Cylinderize</button><button class="b" data-cmd="sh_blockify">Blockify</button><button class="b" data-cmd="sh_cut">Cut flat</button></div>
  <div class="tools"><button class="b" data-cmd="sh_symmetrize">Symmetrize</button><button class="b" data-cmd="sh_solidify">Solidify</button><button class="b" data-cmd="sh_simplify">Simplify</button></div>
  <h3 class="s">Blender tools</h3>
- <div class="tools"><button class="b" data-cmd="sh_subsurf">Subdivision Surface</button><button class="b" data-cmd="sh_loopcut">Loop cut</button><button class="b" data-cmd="sh_bisect">Bisect</button><button class="b" data-cmd="sh_fill">Fill holes</button><button class="b" data-cmd="sh_spin">Spin</button><button class="b" data-cmd="sh_screw">Screw</button><button class="b" data-cmd="sh_mirror">Mirror</button><button class="b" data-cmd="sh_mergedist">Merge by distance</button><button class="b" data-cmd="sh_wireframe">Wireframe</button><button class="b" data-cmd="separate">Separate loose parts</button>${inEdit?'<button class="b" data-cmd="pickside">Pick + side</button>':''}</div>
- <p class="mut"><b>Subdivision Surface</b> adds detail and rounds it off (Strength = how smooth). <b>Loop cut</b> slices a new ring of points at Strength % along the axis, so you can shape that spot. <b>Bisect</b> chops off the top at Strength % (negative: the bottom) and closes the hole. <b>Spin</b> sweeps an open outline round the pivot (Strength 1 = full circle) for vases, bottles, wheels; <b>Screw</b> does it while rising (Strength = turns) for springs and threads. <b>Mirror</b> adds a flipped copy across the pivot. <b>Merge by distance</b> joins points that are close together. <b>Wireframe</b> turns every edge into a thin bar. <b>Separate</b> splits pieces that aren't touching into their own parts.</p>
+ <div class="tools"><button class="b" data-cmd="sh_subsurf">Subdivision Surface</button><button class="b" data-cmd="sh_loopcut">Loop cut</button><button class="b" data-cmd="sh_bisect">Bisect</button><button class="b" data-cmd="sh_fill">Fill holes</button><button class="b" data-cmd="sh_spin">Spin</button><button class="b" data-cmd="sh_screw">Screw</button><button class="b" data-cmd="sh_mirror">Mirror</button><button class="b" data-cmd="sh_mergedist">Merge by distance</button><button class="b" data-cmd="sh_wireframe">Wireframe</button><button class="b" data-cmd="separate">Separate loose parts</button><button class="b" data-cmd="sh_bevel">Bevel</button><button class="b" data-cmd="sh_spikes">Spikes</button>${inEdit?'<button class="b" data-cmd="pickside">Pick + side</button><button class="b" data-cmd="pickrand">Pick random</button><button class="b" data-cmd="pickshrink">Shrink pick</button>':''}</div>
+ ${inEdit?'':`<h3 class="s">Arrange</h3>
+ <div class="tools"><button class="b" data-cmd="circarr">Circle array</button><button class="b" data-cmd="dropon">Drop onto</button><button class="b" data-cmd="almin">Align low</button><button class="b" data-cmd="almid">Align centre</button><button class="b" data-cmd="almax">Align high</button><button class="b" data-cmd="distrib">Space evenly</button><button class="b" data-cmd="swrap">Shrinkwrap onto</button><button class="b" data-cmd="scatter">Scatter onto</button></div>
+ <p class="mut">These use <b>Along axis</b>. <b>Circle array</b> copies it round the centre (petals, spokes, bolts). <b>Drop onto</b> lowers it until it sits on whatever is below. <b>Align</b> / <b>Space evenly</b>: Shift-click several parts; they line up with the last one clicked. <b>Shrinkwrap</b> and <b>Scatter</b>: click your part, then Shift-click the target. Shrinkwrap squashes your part onto the target's surface (stickers, clothes); Scatter sprinkles copies all over it (spots, trees, rivets).</p>`}
+ <p class="mut"><b>Subdivision Surface</b> adds detail and rounds it off (Strength = how smooth). <b>Loop cut</b> slices a new ring of points at Strength % along the axis, so you can shape that spot. <b>Bisect</b> chops off the top at Strength % (negative: the bottom) and closes the hole. <b>Spin</b> sweeps an open outline round the pivot (Strength 1 = full circle) for vases, bottles, wheels; <b>Screw</b> does it while rising (Strength = turns) for springs and threads. <b>Mirror</b> adds a flipped copy across the pivot. <b>Merge by distance</b> joins points that are close together. <b>Wireframe</b> turns every edge into a thin bar. <b>Separate</b> splits pieces that aren't touching into their own parts. <b>Bevel</b> rounds off the corners and edges of boxy shapes (Strength = how much). <b>Spikes</b> pokes points out (Subdivide first for lots).</p>
  ${inEdit?`<label class="f"><span>Soft radius</span><input type="number" id="softR" step="0.1" min="0" value="${softR}"></label><p class="mut">Soft radius above 0 makes nearby points follow when you drag, for smooth bumps and dents. Extrude uses Strength as the distance. Inset makes a smaller face inside the picked one (Strength = how much smaller) — then Extrude it in or out for panels, grooves and vents.</p>`:'<p class="mut">Each click applies once. Negative strength goes the other way. Subdivide then Smooth makes things rounder.</p>'}
  <p class="mut"><b>Squash/Stretch</b> keeps the volume. <b>Bulge</b> fattens the middle (negative pinches it). <b>Cut flat</b> slices off the top (negative: bottom). <b>Blockify</b> snaps to a grid (Strength × 0.2). <b>Symmetrize</b> copies the + side over the pivot to the − side (negative: the other way). <b>Solidify</b> gives a flat part thickness (Strength × 0.1). <b>Simplify</b> cuts triangles to make files smaller — higher Strength = simpler. Wave, Melt, Ripple and the rest go along the axis you pick. Most shapes need some detail to bend nicely: Subdivide first if it looks blocky.</p>`;
 function updVcount(){const e=$('#vcount');if(e&&ed)e.textContent=ed.s.size+' of '+ed.groups.length+' vertices picked'}
@@ -1839,7 +1914,7 @@ const CMD={
  sh_inflate:()=>shapeOp('inflate','Inflate'),sh_smooth:()=>shapeOp('smooth','Smooth'),sh_subdiv:()=>shapeOp('subdiv','Subdivide'),sh_extrude:()=>shapeOp('extrude','Extrude'),
  sh_squash:()=>shapeOp('squash','Squash/Stretch'),sh_bulge:()=>shapeOp('bulge','Bulge'),sh_wave:()=>shapeOp('wave','Wave'),sh_shear:()=>shapeOp('shear','Shear'),sh_melt:()=>shapeOp('melt','Melt'),sh_ripple:()=>shapeOp('ripple','Ripple'),
  sh_cylinderize:()=>shapeOp('cylinderize','Cylinderize'),sh_blockify:()=>shapeOp('blockify','Blockify'),sh_cut:()=>shapeOp('cut','Cut flat'),sh_symmetrize:()=>shapeOp('symmetrize','Symmetrize'),sh_solidify:()=>shapeOp('solidify','Solidify'),sh_simplify:()=>shapeOp('simplify','Simplify'),
- sh_inset:()=>shapeOp('inset','Inset'),sh_subsurf:()=>shapeOp('subsurf','Subdivision Surface'),sh_loopcut:()=>shapeOp('loopcut','Loop cut'),sh_bisect:()=>shapeOp('bisect','Bisect'),sh_fill:()=>shapeOp('fill','Fill holes'),sh_spin:()=>shapeOp('spin','Spin'),sh_screw:()=>shapeOp('screw','Screw'),sh_mirror:()=>shapeOp('mirror','Mirror'),sh_mergedist:()=>shapeOp('mergedist','Merge by distance'),sh_wireframe:()=>shapeOp('wireframe','Wireframe'),separate:separateParts,pickside:pickSide,text3d:addText,array:makeArray,kbow:()=>addBow(true),karrow:()=>addBow(false),frose:()=>addFlower('rose'),ftulip:()=>addFlower('tulip'),fdaisy:()=>addFlower('daisy'),stuffs:()=>{const p=$('#stuffP');p.hidden=!p.hidden},deep:toggleDeep,bgreset:()=>{setBg('');toast('Background reset')},addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
+ sh_inset:()=>shapeOp('inset','Inset'),sh_subsurf:()=>shapeOp('subsurf','Subdivision Surface'),sh_loopcut:()=>shapeOp('loopcut','Loop cut'),sh_bisect:()=>shapeOp('bisect','Bisect'),sh_fill:()=>shapeOp('fill','Fill holes'),sh_spin:()=>shapeOp('spin','Spin'),sh_screw:()=>shapeOp('screw','Screw'),sh_mirror:()=>shapeOp('mirror','Mirror'),sh_mergedist:()=>shapeOp('mergedist','Merge by distance'),sh_wireframe:()=>shapeOp('wireframe','Wireframe'),separate:separateParts,pickside:pickSide,sh_bevel:()=>shapeOp('bevel','Bevel'),sh_spikes:()=>shapeOp('spikes','Spikes'),pickrand:pickRandom,pickshrink:pickShrink,circarr:circleArray,dropon:dropOnto,almin:()=>alignSel('min'),almid:()=>alignSel('mid'),almax:()=>alignSel('max'),distrib:distribute,swrap:shrinkwrap,scatter:scatterOnto,text3d:addText,array:makeArray,kbow:()=>addBow(true),karrow:()=>addBow(false),frose:()=>addFlower('rose'),ftulip:()=>addFlower('tulip'),fdaisy:()=>addFlower('daisy'),stuffs:()=>{const p=$('#stuffP');p.hidden=!p.hidden},deep:toggleDeep,bgreset:()=>{setBg('');toast('Background reset')},addattach:addAttach,libsave:libSave,merge:mergeParts,pivpick:()=>{if(!msel.size)return toast('Select what should get the pivot first');pivPick=!pivPick;renderProps();if(pivPick)toast('Now tap the part whose pivot you want to copy')},
  scb_raise:()=>setBrush('raise'),scb_dent:()=>setBrush('dent'),scb_smooth:()=>setBrush('smooth'),scb_flatten:()=>setBrush('flatten'),scb_pinch:()=>setBrush('pinch'),vgrow:selGrow,vlinked:selLinked,vinvert:selInvert,
  sh_flatx:()=>shapeOp('flat','Flatten X',0),sh_flaty:()=>shapeOp('flat','Flatten Y',1),sh_flatz:()=>shapeOp('flat','Flatten Z',2),
  airshow:()=>{airHidden=!airHidden;try{localStorage.setItem('nugget-modeler-airhidden',airHidden?'1':'0')}catch(e){}airVis();select(sel);btns();toast(airHidden?'Air blocks hidden (they still carve)':'Air blocks shown')},
@@ -2713,7 +2788,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.03.6',MB_NOTE='10 new Blender tools: Subdivision Surface, Loop cut, Bisect, Spin, Screw, Wireframe and more';
+const MB_VER='2026.12.04.1',MB_NOTE='More tools: Bevel, Spikes, Circle array, Align, Drop onto, Shrinkwrap, Scatter and more';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){

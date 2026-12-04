@@ -282,6 +282,7 @@ body.phone #tut .tb{margin-top:5px;position:sticky;bottom:-6px;background:#fffaf
   <h3>Projects</h3>
   <p class="mut">Each project saves on its own in this browser, so you can switch between them any time.</p>
   <div class="tools"><input id="pnew" placeholder="New project name" aria-label="New project name"><button class="b pri" data-cmd="pcreate">New project</button></div>
+  <div id="shbox" class="card" style="padding:10px;margin:8px 0"></div>
   <ul id="plist"></ul>
   <div class="tools"><button class="b" data-cmd="pclose">Close</button></div>
  </div>
@@ -2392,13 +2393,13 @@ async function openAsProject(name,data){
  await flushSave();const p={id:newPid(),name,updated:Date.now(),data,count:JSON.parse(data).objs.filter(o=>o.kind!=='group').length};
  await IDB.put(p);curProj=p.id;curName=name;setCur();loadData(data);
 }
-async function openProjects(){$('#pmodal').hidden=false;await renderProjects()}
+async function openProjects(){$('#pmodal').hidden=false;shRender();await renderProjects()}
 async function renderProjects(){
  const L=$('#plist');
  if(!IDB.db){L.innerHTML='<li class="mut">Projects aren\'t available in this browser (IndexedDB is blocked). Your scene still autosaves.</li>';return}
  await flushSave();
  const list=(await IDB.all()).sort((a,b)=>b.updated-a.updated);
- L.innerHTML=list.map(p=>`<li data-pid="${esc(p.id)}" class="${p.id===curProj?'cur':''}"><div class="pn"><b class="pnm">${esc(p.name)}</b>${p.id===curProj?'<span class="tag">open now</span>':''}<br><span class="mut">${p.count||0} part${p.count===1?'':'s'} · ${esc(new Date(p.updated).toLocaleString())}</span></div>
+ L.innerHTML=list.map(p=>`<li data-pid="${esc(p.id)}" class="${p.id===curProj?'cur':''}"><div class="pn"><b class="pnm">${esc(p.name)}</b>${p.id===curProj?'<span class="tag">open now</span>':''}${SH.map[p.id]?'<span class="tag">🔗 shared</span>':''}<br><span class="mut">${p.count||0} part${p.count===1?'':'s'} · ${esc(new Date(p.updated).toLocaleString())}</span></div>
   <div class="tools">${p.id===curProj?'':'<button class="b pri" data-pa="open">Open</button>'}<button class="b" data-pa="ren">Rename</button><button class="b" data-pa="dup">Copy</button><button class="b" data-pa="del">Delete</button></div></li>`).join('')||'<li class="mut">No projects yet.</li>';
 }
 $('#pname').addEventListener('click',openProjects);
@@ -2788,7 +2789,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.04.1',MB_NOTE='More tools: Bevel, Spikes, Circle array, Align, Drop onto, Shrinkwrap, Scatter and more';
+const MB_VER='2026.12.04.2',MB_NOTE='Shared projects: you + 1 friend, saved on the server (Projects → Share)';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -2879,6 +2880,105 @@ $('#amodal').addEventListener('click',e=>{
  if(r){$('#amodal').hidden=true;$('#cmodal').hidden=false;cbJoin(r.dataset.room,true,false)}
 });
 adInit();
+
+/* ---------- Shared projects: 2 people, saved on the server (modelingreq API + Neon) ---------- */
+const SH_API='https://modelingreq.vercel.app/api/shared';
+const SH={map:{},on:null,ver:0,base:new Map(),baseA:'',busy:false,dirty:false,applying:false,people:[],saveT:0,state:''};
+try{SH.map=JSON.parse(localStorage.getItem('mb-shared')||'{}')||{}}catch(e){}
+const shSaveMap=()=>{try{localStorage.setItem('mb-shared',JSON.stringify(SH.map))}catch(e){}};
+function shDev(){let d='';try{d=localStorage.getItem('mb-devid')||''}catch(e){}if(!d){d='d'+Math.random().toString(36).slice(2,12);try{localStorage.setItem('mb-devid',d)}catch(e){}}return d}
+async function shCall(body){const r=await fetch(SH_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,dev:shDev(),who:cbName()})});
+ const j=await r.json().catch(()=>({error:'The server sent a weird reply'}));if(!r.ok||j.error)throw new Error(j.error||'Server error '+r.status);return j}
+function shStat(t){SH.state=t;const e=$('#shst');if(e)e.textContent=SH.on?' · 🔗 '+t:''}
+function shBand(){let h=0;for(const c of shDev())h=(h*31+c.charCodeAt(0))>>>0;const band=(100+h%9000)*100000;let mx=band;for(const o of objs)if(o.id>=band&&o.id<band+100000)mx=Math.max(mx,o.id+1);nid=Math.max(mx,band)}
+function shSetBase(str){const d=JSON.parse(str);SH.base=new Map((d.objs||[]).map(o=>[o.id,JSON.stringify(o)]));SH.baseA=JSON.stringify(d.anims||{})}
+function shApply(str){
+ SH.applying=true;
+ try{const d=JSON.parse(str);objs=Array.isArray(d.objs)?d.objs:[];anims=d.anims||{};if(curAnim&&!anims[curAnim])curAnim=null;shBand();
+  rebuildAll();if(animOn){renderAnimUI();applyPose()}if(sel!=null&&!cur())sel=null;select(sel);last=snap();persist();stats()}
+ finally{SH.applying=false}
+}
+function shMerge(serverStr){ // keep their changes, put yours on top
+ const S=JSON.parse(serverStr),L=JSON.parse(last),out=new Map((S.objs||[]).map(o=>[o.id,o])),lids=new Set();
+ for(const o of L.objs||[]){lids.add(o.id);const b=SH.base.get(o.id);if(b!==undefined&&b===JSON.stringify(o))continue;out.set(o.id,o)}
+ for(const id of SH.base.keys())if(!lids.has(id))out.delete(id);
+ const la=JSON.stringify(L.anims||{});
+ return JSON.stringify({objs:[...out.values()],anims:la!==SH.baseA?L.anims:(S.anims||{}),nid:Math.max(S.nid||1,L.nid||1)});
+}
+async function shPush(){
+ if(!SH.on||!SH.dirty)return;if(SH.busy){clearTimeout(SH.saveT);SH.saveT=setTimeout(shPush,800);return}
+ SH.busy=true;shStat('saving…');const on=SH.on;
+ try{
+  let data=last,base=SH.ver;
+  for(let tries=0;tries<4;tries++){
+   const r=await shCall({a:'save',id:on.id,key:on.key,base,data,name:curName});if(SH.on!==on)return;
+   SH.people=r.people||SH.people;
+   if(r.conflict){data=shMerge(r.data);shApply(data);base=r.version;shSetBase(r.data);continue}
+   SH.ver=r.version;shSetBase(data);SH.dirty=false;SH.map[on.pid].ver=SH.ver;SH.map[on.pid].dirty=false;shSaveMap();shStat('saved');shRender();return;
+  }
+  shStat('busy, retrying…');setTimeout(shPush,2000);
+ }catch(e){shStat('offline (saved on this device)');setTimeout(shPush,6000)}
+ finally{SH.busy=false}
+}
+async function shPoll(){
+ if(!SH.on||SH.busy||SH.dirty||document.hidden||edit||(tc&&tc.dragging))return;
+ const on=SH.on;
+ try{const r=await shCall({a:'get',id:on.id,key:on.key,since:SH.ver});if(SH.on!==on||SH.dirty)return;SH.people=r.people||[];
+  if(r.data&&r.version!==SH.ver){shApply(r.data);SH.ver=r.version;shSetBase(r.data);SH.map[on.pid].ver=SH.ver;shSaveMap();const o=SH.people.find(p=>p.dev!==shDev());toast('🔗 '+(o?o.name:'Your friend')+' changed the shared project')}
+  shStat(SH.people.length>1?'shared with '+(SH.people.find(p=>p.dev!==shDev())||{}).name:'shared (waiting for your friend)');shRender();
+ }catch(e){shStat(/not found|2 people/.test(e.message)?e.message:'offline (saved on this device)')}
+}
+setInterval(shPoll,4000);
+async function shCheck(){ // runs whenever the open project changes
+ const s=curProj&&SH.map[curProj];SH.on=s?{pid:curProj,id:s.id,key:s.key}:null;SH.dirty=!!(s&&s.dirty);SH.ver=s?s.ver||0:0;
+ SH.base=new Map();SH.baseA='';
+ if(!s){shStat('');shRender();return}
+ shStat('connecting…');const on=SH.on;
+ try{const r=await shCall({a:'join',id:s.id,key:s.key});if(SH.on!==on)return;SH.people=r.people||[];shBand();
+  if(SH.dirty){shSetBase(r.data);SH.ver=r.version;shPush()}
+  else if(r.version!==s.ver||!SH.base.size){if(r.version!==s.ver)shApply(r.data);SH.ver=r.version;shSetBase(r.data);s.ver=r.version;shSaveMap();shStat('synced')}
+  else shStat('synced');
+ }catch(e){shStat(e.message)}
+ shRender();
+}
+const _shSetCur=setCur;setCur=function(){_shSetCur();shCheck()};
+const _shPersist=persist;persist=function(){_shPersist();if(SH.on&&!SH.applying){SH.dirty=true;const m=SH.map[SH.on.pid];if(m&&!m.dirty){m.dirty=true;shSaveMap()}clearTimeout(SH.saveT);SH.saveT=setTimeout(shPush,1200);shStat('unsaved…')}};
+function shLink(){return SH.on?location.origin+location.pathname+'?shared='+SH.on.id+'.'+SH.on.key:''}
+async function shShare(){
+ if(!IDB.db||!curProj)return toast('Projects need IndexedDB, which this browser blocked');
+ if(SH.on)return shCopy();
+ toast('Uploading…');
+ try{await flushSave();const r=await shCall({a:'create',name:curName,data:last});SH.map[curProj]={id:r.id,key:r.key,ver:r.version};shSaveMap();await shCheck();shCopy()}
+ catch(e){toast("Couldn't share: "+e.message)}
+}
+async function shCopy(){const u=shLink();try{await navigator.clipboard.writeText(u);toast('Invite link copied! Send it to 1 friend.')}catch(e){prompt('Send this link to your friend:',u)}}
+async function shJoin(text){
+ const m=String(text||'').match(/([0-9a-f]{10})\.([0-9a-f]{24})/);if(!m)return toast("That doesn't look like a shared project link");
+ const [,id,key]=m;const have=Object.entries(SH.map).find(([,v])=>v.id===id);
+ if(have&&IDB.db&&await IDB.get(have[0]))return switchProject(have[0]);
+ toast('Joining…');
+ try{const r=await shCall({a:'join',id,key});if(!IDB.db){loadData(r.data);return toast('Opened (projects are blocked in this browser, so it won\'t stay shared)')}
+  await flushSave();const pid=newPid();SH.map[pid]={id,key,ver:r.version};shSaveMap();
+  await IDB.put({id:pid,name:r.name||'Shared project',updated:Date.now(),data:r.data,count:JSON.parse(r.data).objs.filter(o=>o.kind!=='group').length});
+  curProj=pid;curName=r.name||'Shared project';loadData(r.data);setCur();$('#pmodal').hidden=true;toast('🔗 Joined '+curName);
+ }catch(e){toast("Couldn't join: "+e.message)}
+}
+async function shStop(){
+ if(!SH.on)return;const on=SH.on;try{await shCall({a:'leave',id:on.id,key:on.key})}catch(e){}
+ delete SH.map[on.pid];shSaveMap();SH.on=null;shStat('');shRender();toast('Stopped sharing here. Your copy stays in Projects.');
+}
+function shRender(){
+ const b=$('#shbox');if(!b)return;
+ if(SH.on){const ppl=SH.people.map(p=>esc(p.name)+(p.dev===shDev()?' (you)':'')).join(', ')||'just you';
+  b.innerHTML=`<p><b>🔗 "${esc(curName)}" is a shared project</b> <span class="mut">· saved on the server · ${esc(SH.state)}</span><br><span class="mut">People (max 2): ${ppl}</span></p><div class="tools"><button class="b pri" data-cmd="shcopy">Copy invite link</button><button class="b" data-cmd="shstop">Stop sharing on this device</button></div>`}
+ else b.innerHTML=`<p><b>🔗 Shared projects</b> <span class="mut">Saved on the server for you + 1 friend. You both can open and edit it anytime, even when the other person is offline.</span></p><div class="tools"><button class="b pri" data-cmd="shshare">Share "${esc(curName||'this project')}" with a friend</button></div><div class="tools"><input id="shjoin" placeholder="Paste a shared link" autocomplete="off" style="flex:1;min-width:140px;width:auto"><button class="b" data-cmd="shjoinbtn">Join</button></div>`;
+}
+Object.assign(CMD,{shshare:shShare,shcopy:shCopy,shstop:shStop,shjoinbtn:()=>shJoin(($('#shjoin')||{}).value)});
+(()=>{const st=document.createElement('span');st.id='shst';st.className='mut';$('#pname').after(st);
+ const q=new URLSearchParams(location.search).get('shared');
+ const go=()=>{if(q){shJoin(q);try{history.replaceState(null,'',location.pathname)}catch(e){}}else shCheck()};
+ if(IDB.db)setTimeout(go,300);else setTimeout(go,1500);
+})();
 
 /* ---------- Animator: keyframes per part/group, saved with the project and exported in the model JSON ---------- */
 let animSpd=1,animOn=false,curAnim=null,animT=0,playing=false,lastTS=0,autoKey=true;

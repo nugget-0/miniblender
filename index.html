@@ -2609,7 +2609,7 @@ function cbBand(){CB.band=(100+Math.floor(Math.random()*9000))*100000;let mx=CB.
 function cbSnapPrev(){CB.prev=new Map(objs.map(o=>[o.id,JSON.stringify(o)]));CB.prevA=JSON.stringify(anims)}
 async function cbLoadRoom(data){
  CB.applying=true;
- try{JSON.parse(data);await openAsProject('Collab '+CB.code,data)}catch(e){CB.applying=false;return}
+ try{JSON.parse(data);if(CB.quiet)shApply(data);else await openAsProject('Collab '+CB.code,data)}catch(e){CB.applying=false;return}
  cbBand();CB.ready=true;CB.proj=curProj;cbSnapPrev();last=snap();CB.applying=false;
  cbSend({t:'here',...cbMe()});cbHi(false);
  cbStat('In room '+CB.code+'. Synced! Everything you change shows up for everyone.');toast('Synced with the room');cbRender();
@@ -2627,7 +2627,7 @@ function cbWait(n){clearTimeout(CB.waitT);CB.waitT=setTimeout(()=>{
  if(others){cbSend({t:'need'});if(n===3)cbStat('Still waiting for the room to send the model…')}
  cbWait(n+1);
 },3000)}
-async function cbJoin(code,pub,host){
+async function cbJoin(code,pub,host,quiet){
  code=String(code||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
  if(code.length<4)return toast('Room codes need at least 4 letters');
  if(CB.code===code)return toast('You are already in '+code);
@@ -2637,7 +2637,7 @@ async function cbJoin(code,pub,host){
  const key=await lkKey('collab:'+code),base=await lkTopic('collab:'+code);
  CB.code=code;CB.pub=!!pub;CB.key=key;CB.base=base;CB.joined=Date.now();CB.ready=false;CB.peers.clear();CB.rx={};CB.pend=[];CB.lastSel=null;
  if(CB.client.connected)CB.client.subscribe(base+'/#',{qos:1});
- try{history.replaceState(null,'',location.pathname+'?room='+code)}catch(e){}
+ CB.quiet=!!quiet;if(!quiet)try{history.replaceState(null,'',location.pathname+'?room='+code)}catch(e){}
  if(host)cbBecomeHost();
  else{cbStat('Joining room '+code+'…');cbSend({t:'hi',...cbMe()});cbWait(0)}
  cbHi(false);cbRender();
@@ -2645,7 +2645,7 @@ async function cbJoin(code,pub,host){
 function cbLeave(say){
  clearTimeout(CB.waitT);cbVoiceOff();
  if(CB.code&&CB.client){try{if(CB.client.connected)CB.client.publish(CB.base+'/m',JSON.stringify({f:CB.id,bye:1}));CB.client.unsubscribe(CB.base+'/#')}catch(e){}}
- CB.code='';CB.key=null;CB.base=null;CB.ready=false;CB.peers.clear();CB.prev.clear();CB.pend=[];CB.rx={};cbMarks();
+ CB.code='';CB.quiet=false;CB.key=null;CB.base=null;CB.ready=false;CB.peers.clear();CB.prev.clear();CB.pend=[];CB.rx={};cbMarks();
  try{if(/[?&]room=/.test(location.search))history.replaceState(null,'',location.pathname)}catch(e){}
  if(say){cbStat('Left the room. Your copy is saved in Projects.');cbHi(false);cbRender()}
 }
@@ -2789,7 +2789,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.04.2',MB_NOTE='Shared projects: you + 1 friend, saved on the server (Projects → Share)';
+const MB_VER='2026.12.04.3',MB_NOTE='Shared projects go live through HiveMQ when you are both online';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -2907,6 +2907,7 @@ function shMerge(serverStr){ // keep their changes, put yours on top
 }
 async function shPush(){
  if(!SH.on||!SH.dirty)return;if(SH.busy){clearTimeout(SH.saveT);SH.saveT=setTimeout(shPush,800);return}
+ if(shLiveNow()&&!cbOldest()){SH.dirty=false;const m=SH.map[SH.on.pid];if(m){m.dirty=false;shSaveMap()}shStat('⚡ live with '+shLiveName());return} // the other person's page saves for both of you
  SH.busy=true;shStat('saving…');const on=SH.on;
  try{
   let data=last,base=SH.ver;
@@ -2914,14 +2915,15 @@ async function shPush(){
    const r=await shCall({a:'save',id:on.id,key:on.key,base,data,name:curName});if(SH.on!==on)return;
    SH.people=r.people||SH.people;
    if(r.conflict){data=shMerge(r.data);shApply(data);base=r.version;shSetBase(r.data);continue}
-   SH.ver=r.version;shSetBase(data);SH.dirty=false;SH.map[on.pid].ver=SH.ver;SH.map[on.pid].dirty=false;shSaveMap();shStat('saved');shRender();return;
+   SH.ver=r.version;shSetBase(data);SH.dirty=false;SH.map[on.pid].ver=SH.ver;SH.map[on.pid].dirty=false;shSaveMap();shStat(shLiveNow()?'⚡ live with '+shLiveName()+' · saved':'saved');shRender();return;
   }
   shStat('busy, retrying…');setTimeout(shPush,2000);
  }catch(e){shStat('offline (saved on this device)');setTimeout(shPush,6000)}
  finally{SH.busy=false}
 }
 async function shPoll(){
- if(!SH.on||SH.busy||SH.dirty||document.hidden||edit||(tc&&tc.dragging))return;
+ if(SH.on&&shLiveNow()){shStat('⚡ live with '+shLiveName());shRender();if(!cbOldest())return}
+ if(!SH.on||SH.busy||SH.dirty||document.hidden||edit||(tc&&tc.dragging)||shLiveNow())return;
  const on=SH.on;
  try{const r=await shCall({a:'get',id:on.id,key:on.key,since:SH.ver});if(SH.on!==on||SH.dirty)return;SH.people=r.people||[];
   if(r.data&&r.version!==SH.ver){shApply(r.data);SH.ver=r.version;shSetBase(r.data);SH.map[on.pid].ver=SH.ver;shSaveMap();const o=SH.people.find(p=>p.dev!==shDev());toast('🔗 '+(o?o.name:'Your friend')+' changed the shared project')}
@@ -2929,16 +2931,24 @@ async function shPoll(){
  }catch(e){shStat(/not found|2 people/.test(e.message)?e.message:'offline (saved on this device)')}
 }
 setInterval(shPoll,4000);
+/* live mode: when both people have the shared project open, edits go instantly through HiveMQ; the server keeps the saved copy */
+const shRoomCode=()=>SH.on?('S'+SH.on.key.slice(0,11)).toUpperCase():'';
+const shLiveNow=()=>!!(SH.on&&CB.code&&CB.code===shRoomCode()&&CB.ready&&CB.peers.size>0);
+const shLiveName=()=>([...CB.peers.values()][0]||{}).name||'your friend';
+async function shLive(){const code=shRoomCode();if(!code||CB.code===code)return;try{await cbJoin(code,false,false,true)}catch(e){}}
+const _shGone=cbGone;cbGone=function(f){const was=shLiveNow();_shGone(f);if(was&&SH.on&&!shLiveNow()){SH.dirty=true;shStat('saving to server…');shPush()}};
 async function shCheck(){ // runs whenever the open project changes
  const s=curProj&&SH.map[curProj];SH.on=s?{pid:curProj,id:s.id,key:s.key}:null;SH.dirty=!!(s&&s.dirty);SH.ver=s?s.ver||0:0;
  SH.base=new Map();SH.baseA='';
+ if(CB.quiet&&CB.code&&(!s||CB.code!==('S'+s.key.slice(0,11)).toUpperCase()))cbLeave(false);
  if(!s){shStat('');shRender();return}
  shStat('connecting…');const on=SH.on;
  try{const r=await shCall({a:'join',id:s.id,key:s.key});if(SH.on!==on)return;SH.people=r.people||[];shBand();
   if(SH.dirty){shSetBase(r.data);SH.ver=r.version;shPush()}
   else if(r.version!==s.ver||!SH.base.size){if(r.version!==s.ver)shApply(r.data);SH.ver=r.version;shSetBase(r.data);s.ver=r.version;shSaveMap();shStat('synced')}
   else shStat('synced');
- }catch(e){shStat(e.message)}
+ shLive();
+ }catch(e){shStat(e.message);shLive()}
  shRender();
 }
 const _shSetCur=setCur;setCur=function(){_shSetCur();shCheck()};

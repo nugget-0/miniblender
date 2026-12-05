@@ -2864,7 +2864,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.05.6',MB_NOTE='Sculpt: ↶ Undo stroke button (and Ctrl+Z undoes one stroke while sculpting)';
+const MB_VER='2026.12.05.7',MB_NOTE='Sculpt panel: Delete part button';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -2960,7 +2960,7 @@ adInit();
 function renderSculpt(){
  const B=$('#sculptbody');if(!B||!$('#sculptp').classList.contains('open'))return;
  const o=cur(),part=o&&!isG(o),on=edit&&sculptOn;
- B.innerHTML=`${part?`<div class="tools">${on?`<button class="b" data-cmd="sculptstop">✋ Stop sculpting</button>`:`<button class="b pri" data-cmd="sculptgo">🗿 Sculpt "${esc(o.name)}"</button>`}<button class="b" data-cmd="sculptdetail">Add detail</button></div>${on?`<div class="tools"><button class="b pri" data-cmd="scundo">↶ Undo stroke${SC_UNDO.length?' ('+SC_UNDO.length+')':''}</button><button class="b" data-cmd="scredo">↷ Redo</button></div>`:''}`:`<p class="mut">Select a part to sculpt it, or start from clay:</p>`}
+ B.innerHTML=`${part?`<div class="tools">${on?`<button class="b" data-cmd="sculptstop">✋ Stop sculpting</button>`:`<button class="b pri" data-cmd="sculptgo">🗿 Sculpt "${esc(o.name)}"</button>`}<button class="b" data-cmd="sculptdetail">Add detail</button><button class="b" data-cmd="sculptdel">🗑 Delete part</button></div>${on?`<div class="tools"><button class="b pri" data-cmd="scundo">↶ Undo stroke${SC_UNDO.length?' ('+SC_UNDO.length+')':''}</button><button class="b" data-cmd="scredo">↷ Redo</button></div>`:''}`:`<p class="mut">Select a part to sculpt it, or start from clay:</p>`}
  <div class="tools"><button class="b" data-cmd="sbase_ball">Clay ball</button><button class="b" data-cmd="sbase_head">Head blank</button><button class="b" data-cmd="sbase_block">Clay block</button><button class="b" data-cmd="sbase_tube">Clay tube</button></div>
  <div class="tools">${Object.entries(SC_BR).map(([k,n])=>`<button class="b ${on&&scBrush===k?'on pri':''}" data-cmd="scb_${k}" title="${SC_TIP[k]||''}">${n}</button>`).join('')}</div>
  ${on?`<p class="mut" style="margin:4px 0"><b>${SC_BR[scBrush]}</b>: ${SC_TIP[scBrush]||''}</p>`:''}
@@ -2976,6 +2976,7 @@ Object.assign(CMD,{
  sculptpanel:()=>{const el=$('#sculptp'),was=el.classList.contains('open');if(phone)closeSheets();el.classList.toggle('open',!was);if(phone){const b=document.querySelector('#dock [data-ph=sculpt]');if(b)b.classList.toggle('on',!was)}renderSculpt()},
  sculptgo:()=>setBrush(scBrush),
  sculptstop:()=>{sculptOn=false;if(edit)exitEdit();renderProps()},
+ sculptdel:()=>{const o=cur();if(!o)return toast('Select a part first');sculptOn=false;if(edit)exitEdit();CMD.del();toast('Deleted '+o.name+' (Undo brings it back)');renderProps()},
  sculptdetail:()=>{if(!cur()||isG(cur()))return toast('Select a part first');shapeOp('subdiv','Add detail');renderSculpt()}
 });
 $('#sculptp').addEventListener('input',e=>{const k=e.target.dataset.sc;if(!k)return;if(k==='scR')scR=+e.target.value;else if(k==='scS')scS=+e.target.value;else if(k==='scSym')scSym=e.target.checked;else if(k==='scInv')scInv=e.target.checked;else if(k==='scFall')scFall=e.target.value});

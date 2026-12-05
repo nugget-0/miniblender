@@ -137,6 +137,12 @@ body.phone #vp{position:fixed;left:0;right:0;top:0;bottom:calc(66px + env(safe-a
 body.phone header,body.phone #left,body.phone #right{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));max-height:58dvh;overflow:auto;z-index:5;border:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -12px 32px rgba(0,0,0,.28);display:none;padding:14px}
 body.phone header.open{display:flex}
 body.phone #left.open,body.phone #right.open{display:block}
+#sculptp{display:none;position:fixed;left:240px;top:64px;width:270px;max-height:calc(100dvh - 90px);overflow:auto;z-index:6;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+#sculptp.open{display:block}
+#sculptp .sp-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#sculptp .tools .b{padding:4px 8px;font-size:12.5px}
+body.phone #sculptp{left:0;right:0;top:auto;width:auto;bottom:calc(66px + env(safe-area-inset-bottom));max-height:36dvh;border-radius:16px 16px 0 0;border:0;border-top:1px solid var(--line)}
+body.phone #sculptp .sp-h{display:none}
 body.phone footer{position:fixed;top:8px;right:8px;background:none;border:0;padding:0;z-index:4;pointer-events:none}
 body.phone #stat{display:none}
 body.phone #msg{background:var(--panel);padding:5px 9px;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.2)}
@@ -208,7 +214,7 @@ body.phone #tut .tb{margin-top:5px;position:sticky;bottom:-6px;background:#fffaf
   <button class="b" data-cmd="vpersp">3D</button><button class="b" data-cmd="vtop">Top</button><button class="b" data-cmd="vfront">Front</button><button class="b" data-cmd="vright">Side</button><button class="b" data-cmd="focus">Focus<kbd>F</kbd></button><label class="b" title="Background colour" style="display:inline-flex;align-items:center;gap:6px">BG <input type="color" id="bgCol" value="#2b2d33" style="width:26px;height:20px;padding:0;border:0;background:none;cursor:pointer"></label><button class="b" data-cmd="bgreset" title="Default background">BG reset</button><button class="b on" data-cmd="grid">Grid</button><button class="b on" data-cmd="axes">Axes</button><button class="b on" data-cmd="pivdot">Pivot dot</button><button class="b on" data-cmd="airshow">Air</button><button class="b" data-cmd="wireall">Wire</button><button class="b" data-cmd="phone">Phone mode</button><button class="b" data-cmd="glowfx">Glow</button>
  </div>
  <div class="grp"><small>File</small>
-  <button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Send to device</button><button class="b" data-cmd="collab">Collab</button><button class="b" data-cmd="admin" hidden>🛡️ Admin</button><button class="b pri" data-cmd="expjson">Export JSON</button><button class="b" data-cmd="export">Export…</button><button class="b" data-cmd="import">Import OBJ</button><button class="b" data-cmd="save">Save project</button><button class="b" data-cmd="open">Open project</button><button class="b" data-cmd="new">New project</button><button class="b pri" data-cmd="learn">🎓 Learn 3D</button>
+  <button class="b" data-cmd="sculptpanel">🗿 Sculpt</button><button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Send to device</button><button class="b" data-cmd="collab">Collab</button><button class="b" data-cmd="admin" hidden>🛡️ Admin</button><button class="b pri" data-cmd="expjson">Export JSON</button><button class="b" data-cmd="export">Export…</button><button class="b" data-cmd="import">Import OBJ</button><button class="b" data-cmd="save">Save project</button><button class="b" data-cmd="open">Open project</button><button class="b" data-cmd="new">New project</button><button class="b pri" data-cmd="learn">🎓 Learn 3D</button>
  </div>
 </header>
 
@@ -249,11 +255,12 @@ body.phone #tut .tb{margin-top:5px;position:sticky;bottom:-6px;background:#fffaf
  </div>
 </main>
 
+<aside id="sculptp"><div class="sp-h"><b>🗿 Sculpt</b><button class="b" data-cmd="sculptpanel" aria-label="Close">✕</button></div><div id="sculptbody"></div></aside>
 <aside id="right"><div id="props"></div></aside>
 
 <footer><span id="stat"></span><span id="msg"></span></footer>
 <nav id="dock" aria-label="Phone tools">
- <button class="b" data-ph="menu">Menu</button><button class="b" data-ph="parts">Parts</button><button class="b" data-ph="props">Props</button><span class="sep"></span>
+ <button class="b" data-ph="menu">Menu</button><button class="b" data-ph="parts">Parts</button><button class="b" data-ph="sculpt">Sculpt</button><button class="b" data-ph="props">Props</button><span class="sep"></span>
  <button class="b" data-cmd="move">Move</button><button class="b" data-cmd="rotate">Rotate</button><button class="b" data-cmd="scale">Scale</button><button class="b" data-cmd="pivot">Pivot</button><button class="b" data-cmd="round">Round</button><button class="b" data-cmd="edit">Verts</button><span class="sep"></span>
  <button class="b" data-ph="multi">Multi</button><button class="b" data-cmd="box">Box</button><button class="b" data-cmd="group">Group</button><button class="b" data-cmd="deep">Ungrouped</button><button class="b" data-cmd="animate">Anim</button><button class="b on" data-cmd="airshow">Air</button><span class="sep"></span>
  <button class="b" data-cmd="undo">Undo</button><button class="b" data-cmd="redo">Redo</button><button class="b" data-cmd="dup">Copy</button><button class="b" data-cmd="del">Delete</button><button class="b" data-cmd="focus">Focus</button><span class="sep"></span>
@@ -1765,17 +1772,7 @@ function renderProps(){
   P.innerHTML=`<h3>Vertex edit</h3><p><b>${esc(o.name)}</b></p><p class="mut" id="vcount"></p>
   <label class="chk"><input type="checkbox" id="multi" ${multi?'checked':''}> Add to selection on each tap</label>
   <div class="tools"><button class="b" data-cmd="vall">Select all</button><button class="b" data-cmd="vnone">Deselect</button><button class="b" data-cmd="vcollapse">Collapse</button><button class="b" data-cmd="del">Delete</button><button class="b" data-cmd="overts">Pivot to picked</button></div>
-  <h3 class="s">Sculpt</h3>
-  <label class="chk"><input type="checkbox" id="sculptOn" ${sculptOn?'checked':''}> Sculpt: drag across the surface (hides the points)</label>
-  <div class="tools">${Object.entries(SC_BR).map(([k,n])=>`<button class="b ${sculptOn&&scBrush===k?'on':''}" data-cmd="scb_${k}" title="${SC_TIP[k]||''}">${n}</button>`).join('')}</div>
-  ${sculptOn?`<p class="mut"><b>${SC_BR[scBrush]}</b>: ${SC_TIP[scBrush]||''}</p>`:''}
-  <label class="chk"><input type="checkbox" id="scSym" ${scSym?'checked':''}> X symmetry (both sides at once — faces &amp; bodies!)</label>
-  <label class="chk"><input type="checkbox" id="scInv" ${scInv?'checked':''}> Invert (or hold Ctrl). Hold Shift with any brush to Smooth.</label>
-  <label class="f"><span>Falloff</span><select id="scFall">${[['smooth','Smooth'],['sphere','Round'],['sharp','Sharp'],['const','Flat (stamp)']].map(([v,n])=>`<option value="${v}" ${scFall===v?'selected':''}>${n}</option>`).join('')}</select></label>
-  <label class="f"><span>Brush size</span><input type="range" id="scR" min="0.02" max="0.6" step="0.01" value="${scR}"></label>
-  <label class="f"><span>Brush strength</span><input type="range" id="scS" min="0.05" max="1" step="0.05" value="${scS}"></label>
-  <div class="tools"><button class="b" data-cmd="sh_subdiv">Add detail (Subdivide)</button></div>
-  <p class="mut">Sculpting needs lots of points — Subdivide a few times first. Smooth fixes lumps. Drag off the part to orbit.</p>
+  <div class="tools"><button class="b pri" data-cmd="sculptpanel">🗿 Sculpt tools</button><button class="b" data-cmd="sh_subdiv">Add detail (Subdivide)</button></div>
   <h3 class="s">Pull</h3>
   <label class="chk"><input type="checkbox" id="pullOn" ${pullOn?'checked':''}> Press a point and drag to push that area out or in</label>
   <label class="f"><span>Pull size</span><input type="range" id="pullR" min="0.05" max="1" step="0.01" value="${pullR}"></label>
@@ -2273,7 +2270,7 @@ function renderFrame(){
 
 /* ---------- phone mode: full-screen view, bottom dock, slide-up sheets ---------- */
 let phone=false,tapAdd=false;
-const SHEETS={menu:'header',parts:'#left',props:'#right'};
+const SHEETS={menu:'header',parts:'#left',sculpt:'#sculptp',props:'#right'};
 function closeSheets(){for(const k in SHEETS)$(SHEETS[k]).classList.remove('open');for(const b of document.querySelectorAll('#dock [data-ph]'))if(b.dataset.ph in SHEETS)b.classList.remove('on')}
 function setPhone(on){
  phone=on;document.body.classList.toggle('phone',on);tc.setSize(on?1.35:.9);closeSheets();
@@ -2858,7 +2855,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.05.4',MB_NOTE='18 sculpt brushes (Clay, Grab, Snake hook, Crease…) with X symmetry, plus clay bases';
+const MB_VER='2026.12.05.5',MB_NOTE='Sculpt has its own section now (between Parts and Props)';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -2949,6 +2946,30 @@ $('#amodal').addEventListener('click',e=>{
  if(r){$('#amodal').hidden=true;$('#cmodal').hidden=false;cbJoin(r.dataset.room,true,false)}
 });
 adInit();
+/* ---------- 🗿 Sculpt panel (its own section between Parts and Props) ---------- */
+function renderSculpt(){
+ const B=$('#sculptbody');if(!B||!$('#sculptp').classList.contains('open'))return;
+ const o=cur(),part=o&&!isG(o),on=edit&&sculptOn;
+ B.innerHTML=`${part?`<div class="tools">${on?`<button class="b" data-cmd="sculptstop">✋ Stop sculpting</button>`:`<button class="b pri" data-cmd="sculptgo">🗿 Sculpt "${esc(o.name)}"</button>`}<button class="b" data-cmd="sculptdetail">Add detail</button></div>`:`<p class="mut">Select a part to sculpt it, or start from clay:</p>`}
+ <div class="tools"><button class="b" data-cmd="sbase_ball">Clay ball</button><button class="b" data-cmd="sbase_head">Head blank</button><button class="b" data-cmd="sbase_block">Clay block</button><button class="b" data-cmd="sbase_tube">Clay tube</button></div>
+ <div class="tools">${Object.entries(SC_BR).map(([k,n])=>`<button class="b ${on&&scBrush===k?'on pri':''}" data-cmd="scb_${k}" title="${SC_TIP[k]||''}">${n}</button>`).join('')}</div>
+ ${on?`<p class="mut" style="margin:4px 0"><b>${SC_BR[scBrush]}</b>: ${SC_TIP[scBrush]||''}</p>`:''}
+ <label class="f"><span>Size</span><input type="range" data-sc="scR" min="0.02" max="0.6" step="0.01" value="${scR}"></label>
+ <label class="f"><span>Strength</span><input type="range" data-sc="scS" min="0.05" max="1" step="0.05" value="${scS}"></label>
+ <label class="chk"><input type="checkbox" data-sc="scSym" ${scSym?'checked':''}> X symmetry</label>
+ <label class="chk"><input type="checkbox" data-sc="scInv" ${scInv?'checked':''}> Invert (or hold Ctrl)</label>
+ <label class="f"><span>Falloff</span><select data-sc="scFall">${[['smooth','Smooth'],['sphere','Round'],['sharp','Sharp'],['const','Flat']].map(([v,n])=>`<option value="${v}" ${scFall===v?'selected':''}>${n}</option>`).join('')}</select></label>
+ <p class="mut">Hold Shift to Smooth. Needs lots of points: "Add detail" a few times. Drag off the part to orbit.</p>`;
+}
+const _scRP=renderProps;renderProps=function(){_scRP();renderSculpt()};
+Object.assign(CMD,{
+ sculptpanel:()=>{const el=$('#sculptp'),was=el.classList.contains('open');if(phone)closeSheets();el.classList.toggle('open',!was);if(phone){const b=document.querySelector('#dock [data-ph=sculpt]');if(b)b.classList.toggle('on',!was)}renderSculpt()},
+ sculptgo:()=>setBrush(scBrush),
+ sculptstop:()=>{sculptOn=false;if(edit)exitEdit();renderProps()},
+ sculptdetail:()=>{if(!cur()||isG(cur()))return toast('Select a part first');shapeOp('subdiv','Add detail');renderSculpt()}
+});
+$('#sculptp').addEventListener('input',e=>{const k=e.target.dataset.sc;if(!k)return;if(k==='scR')scR=+e.target.value;else if(k==='scS')scS=+e.target.value;else if(k==='scSym')scSym=e.target.checked;else if(k==='scInv')scInv=e.target.checked;else if(k==='scFall')scFall=e.target.value});
+$('#dock').addEventListener('click',e=>{if(e.target.closest('[data-ph=sculpt]'))setTimeout(renderSculpt,0)});
 for(const k in SC_BR)CMD['scb_'+k]=()=>setBrush(k);
 Object.assign(CMD,{sbase_ball:()=>sculptBase('ball'),sbase_head:()=>sculptBase('head'),sbase_block:()=>sculptBase('block'),sbase_tube:()=>sculptBase('tube')});
 

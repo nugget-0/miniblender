@@ -1541,6 +1541,15 @@ function scPass(src,c,hn,k,dl,mir){ // one dab at centre c (local) with surface 
   ra.setXYZ(g,q.x,q.y,q.z);
  }
 }
+/* sculpt undo: each drag is one step, and you stay in sculpt mode */
+const SC_UNDO=[],SC_REDO=[];
+function scPushUndo(){SC_UNDO.push({ed,arr:ed.pts.geometry.attributes.position.array.slice()});if(SC_UNDO.length>40)SC_UNDO.shift();SC_REDO.length=0}
+function scSwap(from,to,label){
+ if(!edit||!ed)return false;const ra=ed.pts.geometry.attributes.position;
+ while(from.length&&(from[from.length-1].ed!==ed||from[from.length-1].arr.length!==ra.array.length))from.pop(); // drop steps from another part / before Add detail
+ if(!from.length)return false;const e=from.pop();to.push({ed,arr:ra.array.slice()});ra.array.set(e.arr);scFinish();storeVerts();commit();toast(label);renderSculpt();return true}
+function scUndo(){if(!scSwap(SC_UNDO,SC_REDO,'↶ Undid last stroke'))toast('No strokes to undo')}
+function scRedo(){if(!scSwap(SC_REDO,SC_UNDO,'↷ Redid stroke'))toast('No strokes to redo')}
 function scFinish(){const ra=ed.pts.geometry.attributes.position,pa=ed.m.geometry.attributes.position;
  for(let g=0;g<ed.groups.length;g++){const x=ra.getX(g),y=ra.getY(g),z=ra.getZ(g);for(const i of ed.groups[g])pa.setXYZ(i,x,y,z)}
  pa.needsUpdate=ra.needsUpdate=true;const geo=ed.m.geometry;geo.computeVertexNormals();geo.computeBoundingSphere();geo.computeBoundingBox();ed.pts.geometry.computeBoundingSphere()}
@@ -1559,7 +1568,7 @@ vp.addEventListener('pointerdown',e=>{
  e.stopPropagation();e.preventDefault();orbit.enabled=false;
  const bb=new THREE.Box3().setFromBufferAttribute(ed.pts.geometry.attributes.position);
  sc={R:Math.max(1e-3,bb.getSize(new THREE.Vector3()).length()*scR),nb:(scBrush==='smooth'||e.shiftKey)?edAdj():null,x:e.clientX,y:e.clientY,shift:e.shiftKey,ctrl:e.ctrlKey||e.metaKey,
-  orig:ed.pts.geometry.attributes.position.array.slice(),plane:new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()),h.w),prevW:h.w.clone(),prevL:h.p.clone()};
+  orig:(scPushUndo(),ed.pts.geometry.attributes.position.array.slice()),plane:new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()),h.w),prevW:h.w.clone(),prevL:h.p.clone()};
  if(scBrush==='grab'&&!sc.shift){sc.gw=scGrabWeights(h.p);sc.gm=scSym&&Math.abs(h.p.x)>sc.R*.25?scGrabWeights(scMir(h.p)):null;return}
  if(SC_DRAG.has(scBrush)&&!sc.shift)return;
  scDab(h,1);
@@ -1577,7 +1586,7 @@ addEventListener('pointermove',e=>{
  }
  const h=scHit(e);if(h)scDab(h,Math.min(1,d/12));
 });
-addEventListener('pointerup',()=>{if(!sc)return;sc=null;if(!tDown&&!boxMode)orbit.enabled=true;if(ed){storeVerts();commit()}});
+addEventListener('pointerup',()=>{if(!sc)return;sc=null;if(!tDown&&!boxMode)orbit.enabled=true;if(ed){storeVerts();commit()}renderSculpt()});
 function setBrush(k){scBrush=k;if(!edit)enterEdit();if(!edit)return;sculptOn=true;if(ed)ed.pts.visible=false;renderProps();toast(SC_BR[k]+': '+(SC_TIP[k]||''))}
 function sculptBase(kind){
  if(edit)exitEdit();
@@ -2855,7 +2864,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.05.5',MB_NOTE='Sculpt has its own section now (between Parts and Props)';
+const MB_VER='2026.12.05.6',MB_NOTE='Sculpt: ↶ Undo stroke button (and Ctrl+Z undoes one stroke while sculpting)';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -2946,11 +2955,12 @@ $('#amodal').addEventListener('click',e=>{
  if(r){$('#amodal').hidden=true;$('#cmodal').hidden=false;cbJoin(r.dataset.room,true,false)}
 });
 adInit();
+{const _du=doUndo,_dr=doRedo;doUndo=function(){if(edit&&sculptOn&&ed&&scSwap(SC_UNDO,SC_REDO,'↶ Undid last stroke'))return;_du()};doRedo=function(){if(edit&&sculptOn&&ed&&scSwap(SC_REDO,SC_UNDO,'↷ Redid stroke'))return;_dr()};CMD.undo=()=>doUndo();CMD.redo=()=>doRedo();CMD.scundo=scUndo;CMD.scredo=scRedo}
 /* ---------- 🗿 Sculpt panel (its own section between Parts and Props) ---------- */
 function renderSculpt(){
  const B=$('#sculptbody');if(!B||!$('#sculptp').classList.contains('open'))return;
  const o=cur(),part=o&&!isG(o),on=edit&&sculptOn;
- B.innerHTML=`${part?`<div class="tools">${on?`<button class="b" data-cmd="sculptstop">✋ Stop sculpting</button>`:`<button class="b pri" data-cmd="sculptgo">🗿 Sculpt "${esc(o.name)}"</button>`}<button class="b" data-cmd="sculptdetail">Add detail</button></div>`:`<p class="mut">Select a part to sculpt it, or start from clay:</p>`}
+ B.innerHTML=`${part?`<div class="tools">${on?`<button class="b" data-cmd="sculptstop">✋ Stop sculpting</button>`:`<button class="b pri" data-cmd="sculptgo">🗿 Sculpt "${esc(o.name)}"</button>`}<button class="b" data-cmd="sculptdetail">Add detail</button></div>${on?`<div class="tools"><button class="b pri" data-cmd="scundo">↶ Undo stroke${SC_UNDO.length?' ('+SC_UNDO.length+')':''}</button><button class="b" data-cmd="scredo">↷ Redo</button></div>`:''}`:`<p class="mut">Select a part to sculpt it, or start from clay:</p>`}
  <div class="tools"><button class="b" data-cmd="sbase_ball">Clay ball</button><button class="b" data-cmd="sbase_head">Head blank</button><button class="b" data-cmd="sbase_block">Clay block</button><button class="b" data-cmd="sbase_tube">Clay tube</button></div>
  <div class="tools">${Object.entries(SC_BR).map(([k,n])=>`<button class="b ${on&&scBrush===k?'on pri':''}" data-cmd="scb_${k}" title="${SC_TIP[k]||''}">${n}</button>`).join('')}</div>
  ${on?`<p class="mut" style="margin:4px 0"><b>${SC_BR[scBrush]}</b>: ${SC_TIP[scBrush]||''}</p>`:''}

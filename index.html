@@ -65,7 +65,8 @@ select{font:inherit;color:inherit;background:var(--in);border:1px solid var(--li
 footer{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padding:5px 12px;font-size:12px;color:var(--mut);background:var(--panel);border-top:1px solid var(--line)}
 #msg{color:var(--acc);font-weight:600}
 #modal,#pmodal,#lmodal,#cmodal,#amodal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:9}
-#modal[hidden],#pmodal[hidden],#lmodal[hidden],#cmodal[hidden],#amodal[hidden]{display:none}
+#modal[hidden],#pmodal[hidden],#lmodal[hidden],#cmodal[hidden],#amodal[hidden],#libm[hidden]{display:none}
+#libm{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:10px}#libm .card{width:min(760px,100%);max-height:88vh;overflow:auto}#libm .tools .b{font-size:12.5px}
 [data-cmd=admin][hidden]{display:none!important}
 #adbox{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:21;width:min(420px,calc(100vw - 20px));background:var(--panel);border:2px solid var(--acc);border-radius:14px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.45)}#adbox[hidden]{display:none}#adbox p{margin:6px 0}
 #alist li{align-items:flex-start;flex-wrap:wrap}
@@ -320,6 +321,12 @@ body.phone #tut .tb{margin-top:5px;position:sticky;bottom:-6px;background:#fffaf
 </div>
 <div id="cbbar" hidden></div>
 <div id="adbox" hidden></div>
+<div id="libm" hidden><div class="card">
+ <h3>🧰 Tool library <span class="mut" id="libcount"></span></h3>
+ <p class="mut">One click each, on the selected part (or just the points you picked in Edit verts). <b>Strength</b> = how much (0.5 is a good start, negative flips it). <b>Axis</b> = which way is "up" for the tool. Don't like it? Ctrl+Z / Undo.</p>
+ <div class="tools"><input id="libq" placeholder="Search tools… (twist, gear, rock…)" autocomplete="off" style="flex:1;min-width:150px;width:auto"><label class="f" style="margin:0"><span>Strength</span><input type="number" id="libamt" step="0.05" style="width:70px"></label><label class="f" style="margin:0"><span>Axis</span><select id="libax"><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select></label><button class="b" data-cmd="undo">Undo</button><button class="b" data-cmd="libclose">Close</button></div>
+ <div id="libgrid"></div>
+</div></div>
 <div id="amodal" hidden>
  <div class="card">
   <h3>🛡️ Admin</h3>
@@ -1251,6 +1258,7 @@ const shapeUI=inEdit=>`
  <h3 class="s">More shaping</h3>
  <div class="tools"><button class="b" data-cmd="sh_squash">Squash/Stretch</button><button class="b" data-cmd="sh_bulge">Bulge</button><button class="b" data-cmd="sh_wave">Wave</button><button class="b" data-cmd="sh_shear">Shear</button><button class="b" data-cmd="sh_melt">Melt</button><button class="b" data-cmd="sh_ripple">Ripple</button><button class="b" data-cmd="sh_cylinderize">Cylinderize</button><button class="b" data-cmd="sh_blockify">Blockify</button><button class="b" data-cmd="sh_cut">Cut flat</button></div>
  <div class="tools"><button class="b" data-cmd="sh_symmetrize">Symmetrize</button><button class="b" data-cmd="sh_solidify">Solidify</button><button class="b" data-cmd="sh_simplify">Simplify</button></div>
+ <div class="tools"><button class="b pri" data-cmd="toollib">🧰 Tool library (100+ shapers)</button></div>
  <h3 class="s">Blender tools</h3>
  <div class="tools"><button class="b" data-cmd="sh_subsurf">Subdivision Surface</button><button class="b" data-cmd="sh_loopcut">Loop cut</button><button class="b" data-cmd="sh_bisect">Bisect</button><button class="b" data-cmd="sh_fill">Fill holes</button><button class="b" data-cmd="sh_spin">Spin</button><button class="b" data-cmd="sh_screw">Screw</button><button class="b" data-cmd="sh_mirror">Mirror</button><button class="b" data-cmd="sh_mergedist">Merge by distance</button><button class="b" data-cmd="sh_wireframe">Wireframe</button><button class="b" data-cmd="separate">Separate loose parts</button><button class="b" data-cmd="sh_bevel">Bevel</button><button class="b" data-cmd="sh_spikes">Spikes</button>${inEdit?'<button class="b" data-cmd="pickside">Pick + side</button><button class="b" data-cmd="pickrand">Pick random</button><button class="b" data-cmd="pickshrink">Shrink pick</button>':''}</div>
  ${inEdit?'':`<h3 class="s">Arrange</h3>
@@ -2789,7 +2797,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.04.3',MB_NOTE='Shared projects go live through HiveMQ when you are both online';
+const MB_VER='2026.12.05.1',MB_NOTE='🧰 Tool library: 120+ new one-click shaping tools';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -2880,6 +2888,169 @@ $('#amodal').addEventListener('click',e=>{
  if(r){$('#amodal').hidden=true;$('#cmodal').hidden=false;cbJoin(r.dataset.room,true,false)}
 });
 adInit();
+
+/* ---------- 🧰 Tool library: 100+ one-click shapers (use Strength + Along axis; work on picked points in Edit verts) ---------- */
+const TLIB=[];const L=(c,n,f,weld)=>TLIB.push({c,n,f,weld:!!weld});
+const H3=(x,y,z)=>{const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return s-Math.floor(s)};
+const VN=(x,y,z)=>{const X=Math.floor(x),Y=Math.floor(y),Z=Math.floor(z),fx=x-X,fy=y-Y,fz=z-Z,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy),w=fz*fz*(3-2*fz),M=(a,b,t)=>a+(b-a)*t;
+ return M(M(M(H3(X,Y,Z),H3(X+1,Y,Z),u),M(H3(X,Y+1,Z),H3(X+1,Y+1,Z),u),v),M(M(H3(X,Y,Z+1),H3(X+1,Y,Z+1),u),M(H3(X,Y+1,Z+1),H3(X+1,Y+1,Z+1),u),v),w)};
+const FBM=(x,y,z)=>(VN(x,y,z)+.5*VN(x*2,y*2,z*2)+.25*VN(x*4,y*4,z*4))/1.75;
+const TRI=x=>1-Math.abs(2*(x-Math.floor(x))-1),SST=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)},LRP=(a,b,t)=>a+(b-a)*t;
+const lrot=(q,k,g)=>{const x=q[k.b],y=q[k.c],co=Math.cos(g),si=Math.sin(g);q[k.b]=x*co-y*si;q[k.c]=x*si+y*co};
+const lsc=(q,k,g)=>{q[k.b]*=g;q[k.c]*=g};
+const lpol=(q,k,r)=>{if(k.r<1e-9)return;const g=r/k.r;q[k.b]*=g;q[k.c]*=g};
+const lnrm=(q,k,d)=>{if(k.n)for(let j=0;j<3;j++)q[j]+=k.n[j]*d};
+const lall=(q,g)=>{q[0]*=g;q[1]*=g;q[2]*=g};
+const lpoly=(k,n)=>{const sg=2*Math.PI/n,a=((k.th%sg)+sg)%sg-sg/2;return k.r*Math.cos(Math.PI/n)/Math.cos(a)};
+const llen=q=>Math.hypot(q[0],q[1],q[2]);
+const lgauss=(q,k,w)=>{const tip=[0,0,0];tip[k.b]=k.half[k.b];return Math.exp(-((q[0]-tip[0])**2+(q[1]-tip[1])**2+(q[2]-tip[2])**2)/(w*k.R)**2)};
+/* Twist & bend */
+L('Twist & bend','Twist ease-in',(q,k)=>lrot(q,k,k.s*Math.PI*2*k.t*k.t));
+L('Twist & bend','Twist middle',(q,k)=>lrot(q,k,k.s*Math.PI*Math.sin(Math.PI*k.t)));
+L('Twist & bend','Spiral twist',(q,k)=>{lrot(q,k,k.s*Math.PI*2*k.t);lsc(q,k,1+k.s*k.t)});
+L('Twist & bend','Wavy twist',(q,k)=>lrot(q,k,k.s*Math.PI*.5*Math.sin(k.t*Math.PI*4)));
+L('Twist & bend','Drill',(q,k)=>{lrot(q,k,k.s*Math.PI*4*k.t);lsc(q,k,Math.max(0,1-k.t*.9*k.f))});
+L('Twist & bend','Corkscrew',(q,k)=>{const g=k.t*Math.PI*4;q[k.b]+=Math.cos(g)*k.s*k.Rr*.4;q[k.c]+=Math.sin(g)*k.s*k.Rr*.4});
+L('Twist & bend','Coil',(q,k)=>{q[k.b]+=k.Rr*.6*k.f;lrot(q,k,k.s*4*Math.PI*k.t)});
+L('Twist & bend','S-bend',(q,k)=>{q[k.b]+=Math.sin(2*Math.PI*k.t)*k.s*k.Rr*.6});
+L('Twist & bend','Arc',(q,k)=>{q[k.b]+=(1-Math.pow(2*k.t-1,2))*k.s*k.Rr*.8});
+L('Twist & bend','Zigzag',(q,k)=>{q[k.b]+=(TRI(k.t*2)-.5)*k.s*k.Rr});
+L('Twist & bend','Kink',(q,k)=>{q[k.b]+=Math.max(0,k.t-.5)*2*k.s*k.Rr});
+L('Twist & bend','Lean',(q,k)=>{q[k.b]+=k.t*k.s*k.Rr});
+L('Twist & bend','Shear both ways',(q,k)=>{q[k.b]+=k.t*k.s*k.Rr;q[k.c]+=k.t*k.s*k.Rr});
+L('Twist & bend','Wiggle',(q,k)=>{q[k.b]+=Math.sin(6*Math.PI*k.t)*k.s*k.Rr*.25});
+L('Twist & bend','Skew top',(q,k)=>{q[k.b]+=k.s*k.Rr*k.t*k.t});
+L('Twist & bend','Smile (ends up)',(q,k)=>{q[k.a]+=k.s*k.H*k.u[k.b]**2});
+L('Twist & bend','Wrap into ring',(q,k)=>{const f=Math.max(.02,k.f),R0=k.half[k.b]/(Math.PI*f),g=k.u[k.b]*Math.PI*f,rad=R0+q[k.c];q[k.b]=Math.sin(g)*rad;q[k.c]=Math.cos(g)*rad-R0});
+L('Twist & bend','Glitch slices',(q,k)=>lrot(q,k,(H3(Math.floor(k.t*8),3,7)-.5)*k.s*Math.PI));
+L('Twist & bend','Jenga slices',(q,k)=>{q[k.b]+=(H3(Math.floor(k.t*8),1,2)-.5)*k.s*k.Rr*.6});
+/* Taper & profile */
+L('Taper & profile','Taper to point',(q,k)=>lsc(q,k,Math.max(0,1-k.t*k.s*1.8)));
+L('Taper & profile','Reverse taper',(q,k)=>lsc(q,k,Math.max(0,1-(1-k.t)*k.s*1.8)));
+L('Taper & profile','Pinch middle',(q,k)=>lsc(q,k,1-k.s*.8*Math.sin(Math.PI*k.t)));
+L('Taper & profile','Bulge middle',(q,k)=>lsc(q,k,1+k.s*Math.sin(Math.PI*k.t)));
+L('Taper & profile','Waist (sharp)',(q,k)=>lsc(q,k,1-k.s*.8*(1-Math.abs(2*k.t-1))));
+L('Taper & profile','Barrel',(q,k)=>lsc(q,k,1+k.s*.5*(1-Math.pow(2*k.t-1,2))));
+L('Taper & profile','Bell',(q,k)=>lsc(q,k,1+k.s*2*Math.pow(1-k.t,3)));
+L('Taper & profile','Vase',(q,k)=>lsc(q,k,1+k.s*.5*Math.sin(2*Math.PI*k.t)));
+L('Taper & profile','Diamond',(q,k)=>lsc(q,k,Math.max(0,1-k.s*1.6*Math.abs(2*k.t-1))));
+L('Taper & profile','Stepped taper',(q,k)=>lsc(q,k,1-k.s*Math.floor(k.t*5)/5));
+L('Taper & profile','Squash',(q,k)=>{q[k.a]*=1-k.s*.5;lsc(q,k,1+k.s*.25)});
+L('Taper & profile','Stretch',(q,k)=>{q[k.a]*=1+k.s;lsc(q,k,1/Math.sqrt(1+Math.abs(k.s)))});
+L('Taper & profile','Flare top',(q,k)=>lsc(q,k,1+k.s*3*Math.pow(k.t,4)));
+L('Taper & profile','Flare bottom',(q,k)=>lsc(q,k,1+k.s*3*Math.pow(1-k.t,4)));
+L('Taper & profile','Mushroom cap',(q,k)=>lsc(q,k,1+k.s*2*SST(.6,1,k.t)));
+L('Taper & profile','Bottle neck',(q,k)=>lsc(q,k,1-k.s*.7*SST(.5,.75,k.t)));
+L('Taper & profile','Egg',(q,k)=>lsc(q,k,1-k.f*.35*k.t));
+L('Taper & profile','Teardrop',(q,k)=>lsc(q,k,Math.pow(Math.max(0,1-k.t),k.f*.8)));
+L('Taper & profile','Wedge',(q,k)=>{q[k.c]*=Math.max(0,1-k.t*k.f)});
+L('Taper & profile','Sideways wedge',(q,k)=>{q[k.c]*=Math.max(0,1-k.s*.8*(k.u[k.b]+1)/2)});
+L('Taper & profile','Lattice squeeze',(q,k)=>lsc(q,k,1-k.s*.4*Math.abs(k.u[k.b]*k.u[k.c])));
+L('Taper & profile','Pinch to axis',(q,k)=>lsc(q,k,Math.max(0,1-k.s*.9)));
+L('Taper & profile','Spread from axis',(q,k)=>lsc(q,k,1+k.s));
+L('Taper & profile','Stretch top half',(q,k)=>{if(q[k.a]>0)q[k.a]*=1+k.s});
+L('Taper & profile','Squash bottom half',(q,k)=>{if(q[k.a]<0)q[k.a]*=1-k.f*.8});
+/* Round & soft */
+L('Round & soft','Round to cylinder',(q,k)=>lpol(q,k,LRP(k.r,k.Rr*Math.max(Math.abs(k.u[k.b]),Math.abs(k.u[k.c])),k.f)));
+L('Round & soft','Round to box',(q,k)=>{const L2=Math.hypot(...k.u),Mx=Math.max(...k.u.map(Math.abs));if(Mx>1e-9)lall(q,1+(L2/Mx-1)*k.f)});
+L('Round & soft','Ballify',(q,k)=>{const L2=Math.hypot(...k.u),Mx=Math.max(...k.u.map(Math.abs));if(L2>1e-9)lall(q,1+(Mx/L2-1)*k.f)});
+L('Round & soft','Octahedron',(q,k)=>{const L2=Math.hypot(...k.u),L1=Math.abs(k.u[0])+Math.abs(k.u[1])+Math.abs(k.u[2]);if(L1>1e-9)lall(q,1+(L2/L1-1)*k.f)});
+L('Round & soft','Squircle',(q,k)=>{const ub=k.u[k.b],uc=k.u[k.c],h=Math.hypot(ub,uc),p4=Math.pow(ub**4+uc**4,.25);if(p4>1e-9)lsc(q,k,1+(h/p4-1)*k.f)});
+L('Round & soft','Capsule',(q,k)=>{const lim=k.H-k.Rr;if(Math.abs(q[k.a])>lim&&lim>0){const d=Math.abs(q[k.a])-lim,cap=Math.sqrt(Math.max(0,k.Rr**2-d*d))/k.Rr;lsc(q,k,LRP(1,cap,k.f))}});
+L('Round & soft','Pillow',(q,k)=>lnrm(q,k,k.s*k.R*.25*(1-Math.max(...k.u.map(Math.abs))**2)),1);
+L('Round & soft','Puff',(q,k)=>lall(q,1+k.s*.5*(1-Math.min(1,llen(q)/k.R))));
+L('Round & soft','Deflate',(q,k)=>lall(q,1-k.s*.5*(1-Math.min(1,llen(q)/k.R))));
+L('Round & soft','Melt',(q,k)=>{q[k.a]-=k.s*k.H*.5*k.t*k.t;lsc(q,k,1+k.s*.6*(1-k.t)**2)});
+L('Round & soft','Droop',(q,k)=>{q[k.a]-=k.s*k.H*.6*(k.r/k.Rr)**2});
+L('Round & soft','Sag middle',(q,k)=>{q[k.a]-=k.s*k.H*.5*(1-k.u[k.b]**2)});
+L('Round & soft','Slump',(q,k)=>{q[k.b]+=k.s*k.Rr*.5*k.t*k.t;q[k.a]-=k.s*k.H*.3*k.t*k.t});
+L('Round & soft','Blob',(q,k)=>lall(q,1+k.s*(VN(k.P[0]*1.2/k.R,k.P[1]*1.2/k.R,k.P[2]*1.2/k.R)-.5)*.8));
+L('Round & soft','Lopsided',(q,k)=>{if(q[k.b]>0)q[k.b]*=1+k.s});
+L('Round & soft','Half dome',(q,k)=>{if(q[k.a]<0)q[k.a]*=1-k.f});
+L('Round & soft','Bowl',(q,k)=>{q[k.a]+=k.s*k.H*(k.r/k.Rr)**2});
+L('Round & soft','Saddle',(q,k)=>{q[k.a]+=k.s*k.H*(k.u[k.b]**2-k.u[k.c]**2)*.5});
+L('Round & soft','Ramp',(q,k)=>{q[k.a]+=k.s*k.H*k.u[k.b]*.5});
+/* Cross-section shapes */
+for(const [n,sides] of [['Triangle',3],['Square',4],['Pentagon',5],['Hexagon',6],['Octagon',8],['Dodecagon',12]])L('Cross-section',n+' prism',(q,k)=>lpol(q,k,LRP(k.r,lpoly(k,sides),k.f)));
+L('Cross-section','Star',(q,k)=>lpol(q,k,k.r*(1-k.s*.6*TRI(k.th*5/(2*Math.PI)))));
+L('Cross-section','Petals',(q,k)=>lpol(q,k,k.r*(1+k.s*.6*Math.abs(Math.cos(2.5*k.th)))));
+L('Cross-section','Gear teeth',(q,k)=>lpol(q,k,k.r*(1+k.s*.25*(Math.cos(k.th*12)>0?1:0))));
+L('Cross-section','Spike crown',(q,k)=>lpol(q,k,k.r*(1+k.s*.6*Math.pow(Math.abs(Math.cos(k.th*4)),8))));
+L('Cross-section','Cardioid',(q,k)=>lpol(q,k,k.r*LRP(1,(1+Math.cos(k.th))/2+.15,k.f)));
+L('Cross-section','Ring (hollow look)',(q,k)=>lpol(q,k,LRP(k.r,k.Rr*.5+k.r*.5,k.f)));
+L('Cross-section','Kaleidoscope',(q,k)=>{const sg=Math.PI/3;let a=((k.th%(2*sg))+2*sg)%(2*sg);if(a>sg)a=2*sg-a;q[k.b]=Math.cos(a)*k.r;q[k.c]=Math.sin(a)*k.r});
+L('Cross-section','Gem',(q,k)=>{lpol(q,k,LRP(k.r,lpoly(k,8),k.f));lsc(q,k,1-k.f*.7*Math.max(0,k.t-.6)/.4)});
+L('Cross-section','Pyramid',(q,k)=>{lpol(q,k,LRP(k.r,lpoly(k,4),k.f));lsc(q,k,Math.max(0,1-k.t*k.f))});
+L('Cross-section','Cone',(q,k)=>lsc(q,k,LRP(1,1-k.t,k.f)));
+L('Cross-section','Disc',(q,k)=>{q[k.a]*=1-k.f*.9});
+/* Surface detail */
+L('Surface detail','Grooves',(q,k)=>lpol(q,k,k.r*(1+k.s*.1*Math.cos(k.th*12))));
+L('Surface detail','Fluted',(q,k)=>lpol(q,k,k.r*(1-k.s*.12*Math.abs(Math.sin(8*k.th)))));
+L('Surface detail','Ribbed',(q,k)=>lpol(q,k,k.r*(1+k.s*.08*Math.sin(k.t*Math.PI*24))));
+L('Surface detail','Screw threads',(q,k)=>lpol(q,k,k.r*(1+k.s*.06*Math.sin(k.t*Math.PI*24+k.th))));
+L('Surface detail','Knurled grip',(q,k)=>lpol(q,k,k.r*(1+k.s*.05*Math.sin(k.th*16+k.t*40)*Math.sin(k.th*16-k.t*40))));
+L('Surface detail','Wobble',(q,k)=>lpol(q,k,k.r*(1+k.s*.15*Math.sin(k.th*4+k.t*8))));
+L('Surface detail','Fish scales',(q,k)=>{const a=k.th*6/(2*Math.PI),b=k.t*12,fa=a-Math.floor(a),fb=b-Math.floor(b);lpol(q,k,k.r*(1+k.s*.08*Math.max(0,1-((fa-.5)**2+(fb-.5)**2)*4)))});
+L('Surface detail','Wavy rim',(q,k)=>{q[k.a]+=k.s*k.H*.15*Math.sin(k.th*6)*(k.r/k.Rr)});
+L('Surface detail','Ripples',(q,k)=>{q[k.a]+=Math.sin(k.r/k.Rr*Math.PI*6)*k.s*k.H*.15});
+L('Surface detail','Waves',(q,k)=>{q[k.b]+=Math.sin(k.t*Math.PI*8)*k.s*k.Rr*.1});
+L('Surface detail','Crown points',(q,k)=>{if(k.t>.7)q[k.a]+=k.s*k.H*.5*Math.max(0,Math.cos(k.th*5))**2*(k.t-.7)/.3});
+L('Surface detail','Bumps',(q,k)=>{const f=8/k.R;lnrm(q,k,Math.sin(k.P[0]*f)*Math.sin(k.P[1]*f)*Math.sin(k.P[2]*f)*k.s*k.R*.12)},1);
+L('Surface detail','Dimples',(q,k)=>{const f=8/k.R;lnrm(q,k,-Math.max(0,Math.sin(k.P[0]*f)*Math.sin(k.P[1]*f)*Math.sin(k.P[2]*f))*k.s*k.R*.15)},1);
+L('Surface detail','Ridges',(q,k)=>lnrm(q,k,(Math.abs(Math.sin(k.P[k.a]*10/k.R))-.5)*k.s*k.R*.1),1);
+L('Surface detail','Hammered',(q,k)=>{const g=6/k.R,x=k.P[0]*g,y=k.P[1]*g,z=k.P[2]*g,X=Math.floor(x),Y=Math.floor(y),Z=Math.floor(z),cx=X+H3(X,Y,Z),cy=Y+H3(Y,Z,X),cz=Z+H3(Z,X,Y),d=Math.hypot(x-cx,y-cy,z-cz);lnrm(q,k,-Math.pow(Math.max(0,1-d*1.5),2)*k.s*k.R*.08)},1);
+/* Noise & damage */
+L('Noise & damage','Rock',(q,k)=>{const g=1.5/k.R;lnrm(q,k,(FBM(k.P[0]*g,k.P[1]*g,k.P[2]*g)-.5)*k.s*k.R*.5)},1);
+L('Noise & damage','Crumple',(q,k)=>{const g=6/k.R;lnrm(q,k,(VN(k.P[0]*g,k.P[1]*g,k.P[2]*g)-.5)*k.s*k.R*.18)},1);
+L('Noise & damage','Bark',(q,k)=>{const g=1/k.R,v=[0,0,0];v[k.a]=1.5;v[k.b]=8;v[k.c]=8;lnrm(q,k,(VN(k.P[0]*g*v[0],k.P[1]*g*v[1],k.P[2]*g*v[2])-.5)*k.s*k.R*.15)},1);
+L('Noise & damage','Erode',(q,k)=>{const g=3/k.R;lnrm(q,k,-Math.pow(VN(k.P[0]*g,k.P[1]*g,k.P[2]*g),2)*k.s*k.R*.3)},1);
+L('Noise & damage','Rough',(q,k)=>{for(let j=0;j<3;j++)q[j]+=(H3(k.P[0]*91+j,k.P[1]*57,k.P[2]*33)-.5)*k.s*k.R*.06});
+L('Noise & damage','Shatter',(q,k)=>{const g=3/k.R,X=Math.floor(k.P[0]*g),Y=Math.floor(k.P[1]*g),Z=Math.floor(k.P[2]*g);for(let j=0;j<3;j++)q[j]+=(H3(X+j*7,Y,Z)-.5)*k.s*k.R*.3});
+L('Noise & damage','Jitter along axis',(q,k)=>{q[k.a]+=(H3(k.P[0]*71,k.P[1]*13,k.P[2]*29)-.5)*k.s*k.H*.12});
+L('Noise & damage','Dent',(q,k)=>{q[k.b]-=k.s*k.R*.4*lgauss(q,k,.5)});
+L('Noise & damage','Bump out',(q,k)=>{q[k.b]+=k.s*k.R*.4*lgauss(q,k,.5)});
+L('Noise & damage','Pull spike',(q,k)=>{q[k.b]+=k.s*k.R*1.2*lgauss(q,k,.25)});
+L('Noise & damage','Split gap',(q,k)=>{if(k.t>.5)q[k.a]+=k.s*k.H*.4});
+/* Blocky & stylised */
+L('Blocky & stylised','Pixelate',(q,k)=>{const g=Math.max(1e-3,Math.abs(k.s)*k.R*.25);for(let j=0;j<3;j++)q[j]=Math.round(q[j]/g)*g});
+L('Blocky & stylised','Terrace',(q,k)=>{const g=Math.max(1e-3,Math.abs(k.s)*k.H*.4);q[k.a]=Math.round(q[k.a]/g)*g});
+L('Blocky & stylised','Facet rings',(q,k)=>{const g=Math.max(1e-3,Math.abs(k.s)*k.Rr*.3);lpol(q,k,Math.max(g*.5,Math.round(k.r/g)*g))});
+L('Blocky & stylised','Low-poly angles',(q,k)=>{const sg=Math.PI/Math.max(2,Math.round(8/Math.max(.25,Math.abs(k.s)*2)));const a=Math.round(k.th/sg)*sg;q[k.b]=Math.cos(a)*k.r;q[k.c]=Math.sin(a)*k.r});
+L('Blocky & stylised','Flatten bottom',(q,k)=>{q[k.a]=Math.max(q[k.a],-k.H*(1-k.f*.9))});
+L('Blocky & stylised','Flatten top',(q,k)=>{q[k.a]=Math.min(q[k.a],k.H*(1-k.f*.9))});
+L('Blocky & stylised','Flatten sides',(q,k)=>{const m=k.Rr*(1-k.f*.6);q[k.b]=Math.max(-m,Math.min(m,q[k.b]))});
+L('Blocky & stylised','Fold in half',(q,k)=>{if(q[k.b]>0)q[k.b]*=1-2*k.f});
+L('Blocky & stylised','Cartoon squash',(q,k)=>{q[k.a]*=1-k.s*.4;lsc(q,k,1+k.s*.4*(1-k.t))});
+/* Space warps */
+L('Space warps','Swirl',(q,k)=>lrot(q,k,k.s*Math.PI*2*(1-Math.min(1,k.r/k.Rr))));
+L('Space warps','Vortex',(q,k)=>lrot(q,k,k.s*Math.PI*2*Math.min(1,k.r/k.Rr)));
+L('Space warps','Fisheye',(q,k)=>lall(q,1+k.s*.6*(1-Math.min(1,llen(q)/k.R))));
+L('Space warps','Pincushion',(q,k)=>lall(q,1+k.s*.6*(llen(q)/k.R)**2));
+L('Space warps','Magnet pull',(q,k)=>{q[k.b]+=k.s*k.Rr*.6*Math.max(0,k.u[k.b])**3});
+L('Space warps','Wind blown',(q,k)=>{q[k.b]+=k.s*k.Rr*.6*k.t**2*(1+.3*Math.sin(k.t*9))});
+L('Space warps','Gravity drip',(q,k)=>{q[k.a]-=k.s*k.H*.5*Math.pow(VN(k.P[0]*3/k.R,0,k.P[2]*3/k.R),3)*(1-k.t)});
+L('Space warps','Inflate along axis',(q,k)=>{q[k.a]+=Math.sign(q[k.a])*k.s*k.H*.3*(1-Math.min(1,k.r/k.Rr))});
+
+const libWeld=new Set();TLIB.forEach((T,i)=>{const key='lib'+i;if(T.weld)WELD.add(key);
+ SHAPE[key]=(o,m,s,a)=>{const p=o.custom.p,B=bboxP(p,null),b=(a+1)%3,c=(a+2)%3,half=B.sz.map(v=>Math.max(v/2,1e-6)),C=B.mn.map((v,j)=>v+half[j]),R=Math.max(...half),Rr=Math.max(half[b],half[c]),Nn=T.weld?vNormals(p,o.custom.i):null;
+  const k={a,b,c,s,f:Math.min(1,Math.abs(s)*2),R,Rr,H:half[a],half};let moved=0;
+  for(let v=0;v<p.length/3;v++){if(!W(m,v))continue;const q=[p[v*3]-C[0],p[v*3+1]-C[1],p[v*3+2]-C[2]];
+   k.P=[p[v*3],p[v*3+1],p[v*3+2]];k.u=q.map((x,j)=>x/half[j]);k.t=(k.u[a]+1)/2;k.r=Math.hypot(q[b],q[c]);k.th=Math.atan2(q[c],q[b]);k.n=Nn?[Nn[v*3],Nn[v*3+1],Nn[v*3+2]]:null;
+   T.f(q,k);for(let j=0;j<3;j++){const nv=q[j]+C[j];if(isFinite(nv)){p[v*3+j]=nv}}moved++}
+  shMsg=moved+' points';return null}});
+function libRender(){
+ const q=($('#libq').value||'').toLowerCase().trim(),cats=[...new Set(TLIB.map(t=>t.c))];
+ $('#libgrid').innerHTML=cats.map(c=>{const L2=TLIB.map((t,i)=>[t,i]).filter(([t])=>t.c===c&&(!q||t.n.toLowerCase().includes(q)||c.toLowerCase().includes(q)));
+  return L2.length?`<h3 class="s">${c} <span class="mut">(${L2.length})</span></h3><div class="tools">${L2.map(([t,i])=>`<button class="b" data-lib="${i}">${t.n}</button>`).join('')}</div>`:''}).join('')||'<p class="mut">No tools match that.</p>';
+ $('#libamt').value=shAmt;$('#libax').value=shAx;$('#libcount').textContent=TLIB.length+' tools';
+}
+CMD.toollib=()=>{$('#libm').hidden=false;libRender()};
+CMD.libclose=()=>{$('#libm').hidden=true;renderProps()};
+$('#libq').addEventListener('input',libRender);
+$('#libamt').addEventListener('input',e=>{shAmt=parseFloat(e.target.value)||0});
+$('#libax').addEventListener('change',e=>{shAx=+e.target.value});
+$('#libm').addEventListener('click',e=>{if(e.target.id==='libm')return CMD.libclose();const b=e.target.closest('[data-lib]');if(!b)return;
+ if(!cur()||isG(cur()))return toast('Select a part first (not a group)');const T=TLIB[+b.dataset.lib];shapeOp('lib'+b.dataset.lib,T.n)});
 
 /* ---------- Shared projects: 2 people, saved on the server (modelingreq API + Neon) ---------- */
 const SH_API='https://modelingreq.vercel.app/api/shared';

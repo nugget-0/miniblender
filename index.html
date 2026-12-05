@@ -1504,7 +1504,7 @@ function mergeParts(){
 }
 
 /* ---------- Sculpt brushes (vertex edit): drag across the surface, Blender-style ---------- */
-let sculptOn=false,scBrush='raise',scR=.15,scS=.5,sc=null,scSym=true,scFall='smooth',scInv=false;
+let sculptOn=false,scBrush='raise',scR=.08,scS=.5,sc=null,scSym=false,scFall='smooth',scInv=false;
 const SC_BR={press:'Press',raise:'Draw',clay:'Clay',claystrips:'Clay strips',blob:'Blob',inflate:'Inflate',layer:'Layer',crease:'Crease',pinch:'Pinch',smooth:'Smooth',flatten:'Flatten',scrape:'Scrape',fill:'Fill',grab:'Grab',snake:'Snake hook',nudge:'Nudge',twist:'Twist',dent:'Dent',deflate:'Deflate'};
 const SC_TIP={press:'press and hold to push the area in, deeper the longer you hold (eye sockets, dimples, thumbprints). Ctrl pushes out',raise:'builds up the surface (muscles, cheeks)',clay:'adds flat layers like clay (shaping the body)',claystrips:'stronger, squarer clay (blocking out forms)',blob:'round bumps (knuckles, nose tip)',inflate:'puffs everything out along its own direction (fattening limbs)',layer:'raises to one even height (eyelids, clothes edges)',crease:'sharp lines (lips, eyelids, muscle lines, fingers)',pinch:'pulls points together (sharpen edges, jawline)',smooth:'irons out bumps (hold Shift with any brush)',flatten:'presses to flat',scrape:'shaves off the high bits',fill:'fills in the dips',grab:'drag a whole area (move the chin, pull a nose out)',snake:'pull long shapes out (arms, legs, fingers, ears)',nudge:'push the surface along your stroke',twist:'twists the area under the brush',dent:'pushes in (eye sockets, belly button)',deflate:'shrinks along its own direction (thinning)'};
 const SC_DRAG=new Set(['grab','snake','nudge']);
@@ -1561,6 +1561,20 @@ function scDab(h,k,dl){
  else if(scSym&&scBrush!=='smooth'){/* near the middle: one pass already covers both sides */}
  scFinish();
 }
+/* brush ring: shows exactly where (and how big) the brush will hit, plus the mirrored side when X symmetry is on */
+const scRingMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthTest:false,side:THREE.DoubleSide});
+const scRing=new THREE.Mesh(new THREE.RingGeometry(.9,1,48),scRingMat),scRing2=new THREE.Mesh(scRing.geometry,new THREE.MeshBasicMaterial({color:0x7fd0ff,transparent:true,opacity:.6,depthTest:false,side:THREE.DoubleSide}));
+scRing.renderOrder=scRing2.renderOrder=999;scRing.visible=scRing2.visible=false;scene.add(scRing,scRing2);
+function scLocalR(){const bb=new THREE.Box3().setFromBufferAttribute(ed.pts.geometry.attributes.position);return Math.max(1e-3,bb.getSize(new THREE.Vector3()).length()*scR)}
+function scRingAt(h){
+ if(!h||!edit||!ed||!sculptOn){scRing.visible=scRing2.visible=false;return}
+ const ws=ed.m.getWorldScale(new THREE.Vector3()),k=Math.max(ws.x,ws.y,ws.z),Rw=(sc?sc.R:scLocalR())*k,z=new THREE.Vector3(0,0,1);
+ const put=(ring,pl,nl)=>{const n=nl.clone().transformDirection(ed.m.matrixWorld);ring.position.copy(ed.m.localToWorld(pl.clone())).addScaledVector(n,Rw*.02);ring.quaternion.setFromUnitVectors(z,n);ring.scale.setScalar(Rw);ring.visible=true};
+ put(scRing,h.p,h.n);scRingMat.color.set(scInv?0xff8080:0xffffff);
+ if(scSym&&Math.abs(h.p.x)>1e-4)put(scRing2,scMir(h.p),scMir(h.n));else scRing2.visible=false;
+}
+vp.addEventListener('pointermove',e=>{if(sc||!edit||!ed||!sculptOn){if(scRing.visible&&!sc)scRingAt(null);return}scRingAt(scHit(e))});
+vp.addEventListener('pointerleave',()=>{if(!sc)scRingAt(null)});
 function scGrabWeights(c){const ra=ed.pts.geometry.attributes.position,m=new Map(),q=new THREE.Vector3();for(let g=0;g<ed.groups.length;g++){q.set(ra.getX(g),ra.getY(g),ra.getZ(g));const w=scW(q.distanceTo(c),sc.R);if(w>0)m.set(g,w)}return m}
 vp.addEventListener('pointerdown',e=>{
  if(!edit||!ed||!sculptOn||tDown||boxMode||sdrag||box||e.button>0)return;
@@ -1569,10 +1583,10 @@ vp.addEventListener('pointerdown',e=>{
  e.stopPropagation();e.preventDefault();orbit.enabled=false;
  const bb=new THREE.Box3().setFromBufferAttribute(ed.pts.geometry.attributes.position);
  sc={R:Math.max(1e-3,bb.getSize(new THREE.Vector3()).length()*scR),nb:(scBrush==='smooth'||e.shiftKey)?edAdj():null,x:e.clientX,y:e.clientY,shift:e.shiftKey,ctrl:e.ctrlKey||e.metaKey,
-  orig:(scPushUndo(),ed.pts.geometry.attributes.position.array.slice()),plane:new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()),h.w),prevW:h.w.clone(),prevL:h.p.clone()};
+  orig:(scPushUndo(),ed.pts.geometry.attributes.position.array.slice()),n0:h.n.clone(),plane:new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()),h.w),prevW:h.w.clone(),prevL:h.p.clone()};
  if(scBrush==='grab'&&!sc.shift){sc.gw=scGrabWeights(h.p);sc.gm=scSym&&Math.abs(h.p.x)>sc.R*.25?scGrabWeights(scMir(h.p)):null;return}
  if(SC_DRAG.has(scBrush)&&!sc.shift)return;
- if(scBrush==='press'&&!sc.shift){sc.hit=h;const s0=sc,tick=()=>{if(sc!==s0||!ed)return;scDab(s0.hit,1);requestAnimationFrame(tick)};tick();return}
+ if(scBrush==='press'&&!sc.shift){sc.hit=h;const s0=sc,tick=()=>{if(sc!==s0||!ed)return;scDab({p:s0.hit.p,n:s0.n0},1);requestAnimationFrame(tick)};tick();return}
  scDab(h,1);
 },true);
 addEventListener('pointermove',e=>{
@@ -1586,7 +1600,7 @@ addEventListener('pointermove',e=>{
   if(scBrush==='snake'){scDab({p:b,n:dl.clone().normalize()},1,dl);return}
   const h=scHit(e);if(h)scDab(h,1,dl);return;
  }
- const h=scHit(e);if(!h)return;if(scBrush==='press'&&!sc.shift){sc.hit=h;return}scDab(h,Math.min(1,d/12));
+ const h=scHit(e);if(!h)return;scRingAt(h);if(scBrush==='press'&&!sc.shift){sc.hit=h;return}scDab(h,Math.min(1,d/12));
 });
 addEventListener('pointerup',()=>{if(!sc)return;sc=null;if(!tDown&&!boxMode)orbit.enabled=true;if(ed){storeVerts();commit()}renderSculpt()});
 function setBrush(k){scBrush=k;if(!edit)enterEdit();if(!edit)return;sculptOn=true;if(ed)ed.pts.visible=false;renderProps();toast(SC_BR[k]+': '+(SC_TIP[k]||''))}
@@ -2866,7 +2880,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.05.8',MB_NOTE='New Press sculpt brush: hold to push the area in';
+const MB_VER='2026.12.05.9',MB_NOTE='Sculpt: brush ring shows where you will hit, symmetry off by default, Press stays straight';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -2968,7 +2982,7 @@ function renderSculpt(){
  ${on?`<p class="mut" style="margin:4px 0"><b>${SC_BR[scBrush]}</b>: ${SC_TIP[scBrush]||''}</p>`:''}
  <label class="f"><span>Size</span><input type="range" data-sc="scR" min="0.02" max="0.6" step="0.01" value="${scR}"></label>
  <label class="f"><span>Strength</span><input type="range" data-sc="scS" min="0.05" max="1" step="0.05" value="${scS}"></label>
- <label class="chk"><input type="checkbox" data-sc="scSym" ${scSym?'checked':''}> X symmetry</label>
+ <label class="chk"><input type="checkbox" data-sc="scSym" ${scSym?'checked':''}> X symmetry (also sculpts the other side — blue ring)</label>
  <label class="chk"><input type="checkbox" data-sc="scInv" ${scInv?'checked':''}> Invert (or hold Ctrl)</label>
  <label class="f"><span>Falloff</span><select data-sc="scFall">${[['smooth','Smooth'],['sphere','Round'],['sharp','Sharp'],['const','Flat']].map(([v,n])=>`<option value="${v}" ${scFall===v?'selected':''}>${n}</option>`).join('')}</select></label>
  <p class="mut">Hold Shift to Smooth. Needs lots of points: "Add detail" a few times. Drag off the part to orbit.</p>`;

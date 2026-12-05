@@ -2407,7 +2407,7 @@ async function renderProjects(){
  if(!IDB.db){L.innerHTML='<li class="mut">Projects aren\'t available in this browser (IndexedDB is blocked). Your scene still autosaves.</li>';return}
  await flushSave();
  const list=(await IDB.all()).sort((a,b)=>b.updated-a.updated);
- L.innerHTML=list.map(p=>`<li data-pid="${esc(p.id)}" class="${p.id===curProj?'cur':''}"><div class="pn"><b class="pnm">${esc(p.name)}</b>${p.id===curProj?'<span class="tag">open now</span>':''}${SH.map[p.id]?'<span class="tag">🔗 shared</span>':''}<br><span class="mut">${p.count||0} part${p.count===1?'':'s'} · ${esc(new Date(p.updated).toLocaleString())}</span></div>
+ L.innerHTML=list.map(p=>`<li data-pid="${esc(p.id)}" class="${p.id===curProj?'cur':''}"><div class="pn"><b class="pnm">${esc(p.name)}</b>${p.id===curProj?'<span class="tag">open now</span>':''}${SHP.map[p.id]?'<span class="tag">🔗 shared</span>':''}<br><span class="mut">${p.count||0} part${p.count===1?'':'s'} · ${esc(new Date(p.updated).toLocaleString())}</span></div>
   <div class="tools">${p.id===curProj?'':'<button class="b pri" data-pa="open">Open</button>'}<button class="b" data-pa="ren">Rename</button><button class="b" data-pa="dup">Copy</button><button class="b" data-pa="del">Delete</button></div></li>`).join('')||'<li class="mut">No projects yet.</li>';
 }
 $('#pname').addEventListener('click',openProjects);
@@ -2797,7 +2797,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.05.1',MB_NOTE='🧰 Tool library: 120+ new one-click shaping tools';
+const MB_VER='2026.12.05.2',MB_NOTE='Fixed: buttons work again (plus the new 🧰 Tool library)';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -3038,15 +3038,15 @@ const libWeld=new Set();TLIB.forEach((T,i)=>{const key='lib'+i;if(T.weld)WELD.ad
    k.P=[p[v*3],p[v*3+1],p[v*3+2]];k.u=q.map((x,j)=>x/half[j]);k.t=(k.u[a]+1)/2;k.r=Math.hypot(q[b],q[c]);k.th=Math.atan2(q[c],q[b]);k.n=Nn?[Nn[v*3],Nn[v*3+1],Nn[v*3+2]]:null;
    T.f(q,k);for(let j=0;j<3;j++){const nv=q[j]+C[j];if(isFinite(nv)){p[v*3+j]=nv}}moved++}
   shMsg=moved+' points';return null}});
-function libRender(){
+function tlibRender(){
  const q=($('#libq').value||'').toLowerCase().trim(),cats=[...new Set(TLIB.map(t=>t.c))];
  $('#libgrid').innerHTML=cats.map(c=>{const L2=TLIB.map((t,i)=>[t,i]).filter(([t])=>t.c===c&&(!q||t.n.toLowerCase().includes(q)||c.toLowerCase().includes(q)));
   return L2.length?`<h3 class="s">${c} <span class="mut">(${L2.length})</span></h3><div class="tools">${L2.map(([t,i])=>`<button class="b" data-lib="${i}">${t.n}</button>`).join('')}</div>`:''}).join('')||'<p class="mut">No tools match that.</p>';
  $('#libamt').value=shAmt;$('#libax').value=shAx;$('#libcount').textContent=TLIB.length+' tools';
 }
-CMD.toollib=()=>{$('#libm').hidden=false;libRender()};
+CMD.toollib=()=>{$('#libm').hidden=false;tlibRender()};
 CMD.libclose=()=>{$('#libm').hidden=true;renderProps()};
-$('#libq').addEventListener('input',libRender);
+$('#libq').addEventListener('input',tlibRender);
 $('#libamt').addEventListener('input',e=>{shAmt=parseFloat(e.target.value)||0});
 $('#libax').addEventListener('change',e=>{shAx=+e.target.value});
 $('#libm').addEventListener('click',e=>{if(e.target.id==='libm')return CMD.libclose();const b=e.target.closest('[data-lib]');if(!b)return;
@@ -3054,104 +3054,104 @@ $('#libm').addEventListener('click',e=>{if(e.target.id==='libm')return CMD.libcl
 
 /* ---------- Shared projects: 2 people, saved on the server (modelingreq API + Neon) ---------- */
 const SH_API='https://modelingreq.vercel.app/api/shared';
-const SH={map:{},on:null,ver:0,base:new Map(),baseA:'',busy:false,dirty:false,applying:false,people:[],saveT:0,state:''};
-try{SH.map=JSON.parse(localStorage.getItem('mb-shared')||'{}')||{}}catch(e){}
-const shSaveMap=()=>{try{localStorage.setItem('mb-shared',JSON.stringify(SH.map))}catch(e){}};
+const SHP={map:{},on:null,ver:0,base:new Map(),baseA:'',busy:false,dirty:false,applying:false,people:[],saveT:0,state:''};
+try{SHP.map=JSON.parse(localStorage.getItem('mb-shared')||'{}')||{}}catch(e){}
+const shSaveMap=()=>{try{localStorage.setItem('mb-shared',JSON.stringify(SHP.map))}catch(e){}};
 function shDev(){let d='';try{d=localStorage.getItem('mb-devid')||''}catch(e){}if(!d){d='d'+Math.random().toString(36).slice(2,12);try{localStorage.setItem('mb-devid',d)}catch(e){}}return d}
 async function shCall(body){const r=await fetch(SH_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,dev:shDev(),who:cbName()})});
  const j=await r.json().catch(()=>({error:'The server sent a weird reply'}));if(!r.ok||j.error)throw new Error(j.error||'Server error '+r.status);return j}
-function shStat(t){SH.state=t;const e=$('#shst');if(e)e.textContent=SH.on?' · 🔗 '+t:''}
+function shStat(t){SHP.state=t;const e=$('#shst');if(e)e.textContent=SHP.on?' · 🔗 '+t:''}
 function shBand(){let h=0;for(const c of shDev())h=(h*31+c.charCodeAt(0))>>>0;const band=(100+h%9000)*100000;let mx=band;for(const o of objs)if(o.id>=band&&o.id<band+100000)mx=Math.max(mx,o.id+1);nid=Math.max(mx,band)}
-function shSetBase(str){const d=JSON.parse(str);SH.base=new Map((d.objs||[]).map(o=>[o.id,JSON.stringify(o)]));SH.baseA=JSON.stringify(d.anims||{})}
+function shSetBase(str){const d=JSON.parse(str);SHP.base=new Map((d.objs||[]).map(o=>[o.id,JSON.stringify(o)]));SHP.baseA=JSON.stringify(d.anims||{})}
 function shApply(str){
- SH.applying=true;
+ SHP.applying=true;
  try{const d=JSON.parse(str);objs=Array.isArray(d.objs)?d.objs:[];anims=d.anims||{};if(curAnim&&!anims[curAnim])curAnim=null;shBand();
   rebuildAll();if(animOn){renderAnimUI();applyPose()}if(sel!=null&&!cur())sel=null;select(sel);last=snap();persist();stats()}
- finally{SH.applying=false}
+ finally{SHP.applying=false}
 }
 function shMerge(serverStr){ // keep their changes, put yours on top
  const S=JSON.parse(serverStr),L=JSON.parse(last),out=new Map((S.objs||[]).map(o=>[o.id,o])),lids=new Set();
- for(const o of L.objs||[]){lids.add(o.id);const b=SH.base.get(o.id);if(b!==undefined&&b===JSON.stringify(o))continue;out.set(o.id,o)}
- for(const id of SH.base.keys())if(!lids.has(id))out.delete(id);
+ for(const o of L.objs||[]){lids.add(o.id);const b=SHP.base.get(o.id);if(b!==undefined&&b===JSON.stringify(o))continue;out.set(o.id,o)}
+ for(const id of SHP.base.keys())if(!lids.has(id))out.delete(id);
  const la=JSON.stringify(L.anims||{});
- return JSON.stringify({objs:[...out.values()],anims:la!==SH.baseA?L.anims:(S.anims||{}),nid:Math.max(S.nid||1,L.nid||1)});
+ return JSON.stringify({objs:[...out.values()],anims:la!==SHP.baseA?L.anims:(S.anims||{}),nid:Math.max(S.nid||1,L.nid||1)});
 }
 async function shPush(){
- if(!SH.on||!SH.dirty)return;if(SH.busy){clearTimeout(SH.saveT);SH.saveT=setTimeout(shPush,800);return}
- if(shLiveNow()&&!cbOldest()){SH.dirty=false;const m=SH.map[SH.on.pid];if(m){m.dirty=false;shSaveMap()}shStat('⚡ live with '+shLiveName());return} // the other person's page saves for both of you
- SH.busy=true;shStat('saving…');const on=SH.on;
+ if(!SHP.on||!SHP.dirty)return;if(SHP.busy){clearTimeout(SHP.saveT);SHP.saveT=setTimeout(shPush,800);return}
+ if(shLiveNow()&&!cbOldest()){SHP.dirty=false;const m=SHP.map[SHP.on.pid];if(m){m.dirty=false;shSaveMap()}shStat('⚡ live with '+shLiveName());return} // the other person's page saves for both of you
+ SHP.busy=true;shStat('saving…');const on=SHP.on;
  try{
-  let data=last,base=SH.ver;
+  let data=last,base=SHP.ver;
   for(let tries=0;tries<4;tries++){
-   const r=await shCall({a:'save',id:on.id,key:on.key,base,data,name:curName});if(SH.on!==on)return;
-   SH.people=r.people||SH.people;
+   const r=await shCall({a:'save',id:on.id,key:on.key,base,data,name:curName});if(SHP.on!==on)return;
+   SHP.people=r.people||SHP.people;
    if(r.conflict){data=shMerge(r.data);shApply(data);base=r.version;shSetBase(r.data);continue}
-   SH.ver=r.version;shSetBase(data);SH.dirty=false;SH.map[on.pid].ver=SH.ver;SH.map[on.pid].dirty=false;shSaveMap();shStat(shLiveNow()?'⚡ live with '+shLiveName()+' · saved':'saved');shRender();return;
+   SHP.ver=r.version;shSetBase(data);SHP.dirty=false;SHP.map[on.pid].ver=SHP.ver;SHP.map[on.pid].dirty=false;shSaveMap();shStat(shLiveNow()?'⚡ live with '+shLiveName()+' · saved':'saved');shRender();return;
   }
   shStat('busy, retrying…');setTimeout(shPush,2000);
  }catch(e){shStat('offline (saved on this device)');setTimeout(shPush,6000)}
- finally{SH.busy=false}
+ finally{SHP.busy=false}
 }
 async function shPoll(){
- if(SH.on&&shLiveNow()){shStat('⚡ live with '+shLiveName());shRender();if(!cbOldest())return}
- if(!SH.on||SH.busy||SH.dirty||document.hidden||edit||(tc&&tc.dragging)||shLiveNow())return;
- const on=SH.on;
- try{const r=await shCall({a:'get',id:on.id,key:on.key,since:SH.ver});if(SH.on!==on||SH.dirty)return;SH.people=r.people||[];
-  if(r.data&&r.version!==SH.ver){shApply(r.data);SH.ver=r.version;shSetBase(r.data);SH.map[on.pid].ver=SH.ver;shSaveMap();const o=SH.people.find(p=>p.dev!==shDev());toast('🔗 '+(o?o.name:'Your friend')+' changed the shared project')}
-  shStat(SH.people.length>1?'shared with '+(SH.people.find(p=>p.dev!==shDev())||{}).name:'shared (waiting for your friend)');shRender();
+ if(SHP.on&&shLiveNow()){shStat('⚡ live with '+shLiveName());shRender();if(!cbOldest())return}
+ if(!SHP.on||SHP.busy||SHP.dirty||document.hidden||edit||(tc&&tc.dragging)||shLiveNow())return;
+ const on=SHP.on;
+ try{const r=await shCall({a:'get',id:on.id,key:on.key,since:SHP.ver});if(SHP.on!==on||SHP.dirty)return;SHP.people=r.people||[];
+  if(r.data&&r.version!==SHP.ver){shApply(r.data);SHP.ver=r.version;shSetBase(r.data);SHP.map[on.pid].ver=SHP.ver;shSaveMap();const o=SHP.people.find(p=>p.dev!==shDev());toast('🔗 '+(o?o.name:'Your friend')+' changed the shared project')}
+  shStat(SHP.people.length>1?'shared with '+(SHP.people.find(p=>p.dev!==shDev())||{}).name:'shared (waiting for your friend)');shRender();
  }catch(e){shStat(/not found|2 people/.test(e.message)?e.message:'offline (saved on this device)')}
 }
 setInterval(shPoll,4000);
 /* live mode: when both people have the shared project open, edits go instantly through HiveMQ; the server keeps the saved copy */
-const shRoomCode=()=>SH.on?('S'+SH.on.key.slice(0,11)).toUpperCase():'';
-const shLiveNow=()=>!!(SH.on&&CB.code&&CB.code===shRoomCode()&&CB.ready&&CB.peers.size>0);
+const shRoomCode=()=>SHP.on?('S'+SHP.on.key.slice(0,11)).toUpperCase():'';
+const shLiveNow=()=>!!(SHP.on&&CB.code&&CB.code===shRoomCode()&&CB.ready&&CB.peers.size>0);
 const shLiveName=()=>([...CB.peers.values()][0]||{}).name||'your friend';
 async function shLive(){const code=shRoomCode();if(!code||CB.code===code)return;try{await cbJoin(code,false,false,true)}catch(e){}}
-const _shGone=cbGone;cbGone=function(f){const was=shLiveNow();_shGone(f);if(was&&SH.on&&!shLiveNow()){SH.dirty=true;shStat('saving to server…');shPush()}};
+const _shGone=cbGone;cbGone=function(f){const was=shLiveNow();_shGone(f);if(was&&SHP.on&&!shLiveNow()){SHP.dirty=true;shStat('saving to server…');shPush()}};
 async function shCheck(){ // runs whenever the open project changes
- const s=curProj&&SH.map[curProj];SH.on=s?{pid:curProj,id:s.id,key:s.key}:null;SH.dirty=!!(s&&s.dirty);SH.ver=s?s.ver||0:0;
- SH.base=new Map();SH.baseA='';
+ const s=curProj&&SHP.map[curProj];SHP.on=s?{pid:curProj,id:s.id,key:s.key}:null;SHP.dirty=!!(s&&s.dirty);SHP.ver=s?s.ver||0:0;
+ SHP.base=new Map();SHP.baseA='';
  if(CB.quiet&&CB.code&&(!s||CB.code!==('S'+s.key.slice(0,11)).toUpperCase()))cbLeave(false);
  if(!s){shStat('');shRender();return}
- shStat('connecting…');const on=SH.on;
- try{const r=await shCall({a:'join',id:s.id,key:s.key});if(SH.on!==on)return;SH.people=r.people||[];shBand();
-  if(SH.dirty){shSetBase(r.data);SH.ver=r.version;shPush()}
-  else if(r.version!==s.ver||!SH.base.size){if(r.version!==s.ver)shApply(r.data);SH.ver=r.version;shSetBase(r.data);s.ver=r.version;shSaveMap();shStat('synced')}
+ shStat('connecting…');const on=SHP.on;
+ try{const r=await shCall({a:'join',id:s.id,key:s.key});if(SHP.on!==on)return;SHP.people=r.people||[];shBand();
+  if(SHP.dirty){shSetBase(r.data);SHP.ver=r.version;shPush()}
+  else if(r.version!==s.ver||!SHP.base.size){if(r.version!==s.ver)shApply(r.data);SHP.ver=r.version;shSetBase(r.data);s.ver=r.version;shSaveMap();shStat('synced')}
   else shStat('synced');
  shLive();
  }catch(e){shStat(e.message);shLive()}
  shRender();
 }
 const _shSetCur=setCur;setCur=function(){_shSetCur();shCheck()};
-const _shPersist=persist;persist=function(){_shPersist();if(SH.on&&!SH.applying){SH.dirty=true;const m=SH.map[SH.on.pid];if(m&&!m.dirty){m.dirty=true;shSaveMap()}clearTimeout(SH.saveT);SH.saveT=setTimeout(shPush,1200);shStat('unsaved…')}};
-function shLink(){return SH.on?location.origin+location.pathname+'?shared='+SH.on.id+'.'+SH.on.key:''}
+const _shPersist=persist;persist=function(){_shPersist();if(SHP.on&&!SHP.applying){SHP.dirty=true;const m=SHP.map[SHP.on.pid];if(m&&!m.dirty){m.dirty=true;shSaveMap()}clearTimeout(SHP.saveT);SHP.saveT=setTimeout(shPush,1200);shStat('unsaved…')}};
+function shLink(){return SHP.on?location.origin+location.pathname+'?shared='+SHP.on.id+'.'+SHP.on.key:''}
 async function shShare(){
  if(!IDB.db||!curProj)return toast('Projects need IndexedDB, which this browser blocked');
- if(SH.on)return shCopy();
+ if(SHP.on)return shCopy();
  toast('Uploading…');
- try{await flushSave();const r=await shCall({a:'create',name:curName,data:last});SH.map[curProj]={id:r.id,key:r.key,ver:r.version};shSaveMap();await shCheck();shCopy()}
+ try{await flushSave();const r=await shCall({a:'create',name:curName,data:last});SHP.map[curProj]={id:r.id,key:r.key,ver:r.version};shSaveMap();await shCheck();shCopy()}
  catch(e){toast("Couldn't share: "+e.message)}
 }
 async function shCopy(){const u=shLink();try{await navigator.clipboard.writeText(u);toast('Invite link copied! Send it to 1 friend.')}catch(e){prompt('Send this link to your friend:',u)}}
 async function shJoin(text){
  const m=String(text||'').match(/([0-9a-f]{10})\.([0-9a-f]{24})/);if(!m)return toast("That doesn't look like a shared project link");
- const [,id,key]=m;const have=Object.entries(SH.map).find(([,v])=>v.id===id);
+ const [,id,key]=m;const have=Object.entries(SHP.map).find(([,v])=>v.id===id);
  if(have&&IDB.db&&await IDB.get(have[0]))return switchProject(have[0]);
  toast('Joining…');
  try{const r=await shCall({a:'join',id,key});if(!IDB.db){loadData(r.data);return toast('Opened (projects are blocked in this browser, so it won\'t stay shared)')}
-  await flushSave();const pid=newPid();SH.map[pid]={id,key,ver:r.version};shSaveMap();
+  await flushSave();const pid=newPid();SHP.map[pid]={id,key,ver:r.version};shSaveMap();
   await IDB.put({id:pid,name:r.name||'Shared project',updated:Date.now(),data:r.data,count:JSON.parse(r.data).objs.filter(o=>o.kind!=='group').length});
   curProj=pid;curName=r.name||'Shared project';loadData(r.data);setCur();$('#pmodal').hidden=true;toast('🔗 Joined '+curName);
  }catch(e){toast("Couldn't join: "+e.message)}
 }
 async function shStop(){
- if(!SH.on)return;const on=SH.on;try{await shCall({a:'leave',id:on.id,key:on.key})}catch(e){}
- delete SH.map[on.pid];shSaveMap();SH.on=null;shStat('');shRender();toast('Stopped sharing here. Your copy stays in Projects.');
+ if(!SHP.on)return;const on=SHP.on;try{await shCall({a:'leave',id:on.id,key:on.key})}catch(e){}
+ delete SHP.map[on.pid];shSaveMap();SHP.on=null;shStat('');shRender();toast('Stopped sharing here. Your copy stays in Projects.');
 }
 function shRender(){
  const b=$('#shbox');if(!b)return;
- if(SH.on){const ppl=SH.people.map(p=>esc(p.name)+(p.dev===shDev()?' (you)':'')).join(', ')||'just you';
-  b.innerHTML=`<p><b>🔗 "${esc(curName)}" is a shared project</b> <span class="mut">· saved on the server · ${esc(SH.state)}</span><br><span class="mut">People (max 2): ${ppl}</span></p><div class="tools"><button class="b pri" data-cmd="shcopy">Copy invite link</button><button class="b" data-cmd="shstop">Stop sharing on this device</button></div>`}
+ if(SHP.on){const ppl=SHP.people.map(p=>esc(p.name)+(p.dev===shDev()?' (you)':'')).join(', ')||'just you';
+  b.innerHTML=`<p><b>🔗 "${esc(curName)}" is a shared project</b> <span class="mut">· saved on the server · ${esc(SHP.state)}</span><br><span class="mut">People (max 2): ${ppl}</span></p><div class="tools"><button class="b pri" data-cmd="shcopy">Copy invite link</button><button class="b" data-cmd="shstop">Stop sharing on this device</button></div>`}
  else b.innerHTML=`<p><b>🔗 Shared projects</b> <span class="mut">Saved on the server for you + 1 friend. You both can open and edit it anytime, even when the other person is offline.</span></p><div class="tools"><button class="b pri" data-cmd="shshare">Share "${esc(curName||'this project')}" with a friend</button></div><div class="tools"><input id="shjoin" placeholder="Paste a shared link" autocomplete="off" style="flex:1;min-width:140px;width:auto"><button class="b" data-cmd="shjoinbtn">Join</button></div>`;
 }
 Object.assign(CMD,{shshare:shShare,shcopy:shCopy,shstop:shStop,shjoinbtn:()=>shJoin(($('#shjoin')||{}).value)});

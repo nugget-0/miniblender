@@ -65,7 +65,8 @@ select{font:inherit;color:inherit;background:var(--in);border:1px solid var(--li
 footer{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padding:5px 12px;font-size:12px;color:var(--mut);background:var(--panel);border-top:1px solid var(--line)}
 #msg{color:var(--acc);font-weight:600}
 #modal,#pmodal,#lmodal,#cmodal,#amodal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:9}
-#modal[hidden],#pmodal[hidden],#lmodal[hidden],#cmodal[hidden],#amodal[hidden],#libm[hidden]{display:none}
+#modal[hidden],#pmodal[hidden],#lmodal[hidden],#cmodal[hidden],#amodal[hidden],#libm[hidden],#humm[hidden]{display:none}
+#humm{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:10px}#humm .card{width:min(620px,100%);max-height:88vh;overflow:auto}#humm b{display:block;margin-top:8px}#humm .tools{margin:4px 0}
 #libm{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:10px}#libm .card{width:min(760px,100%);max-height:88vh;overflow:auto}#libm .tools .b{font-size:12.5px}
 [data-cmd=admin][hidden]{display:none!important}
 #adbox{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:21;width:min(420px,calc(100vw - 20px));background:var(--panel);border:2px solid var(--acc);border-radius:14px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.45)}#adbox[hidden]{display:none}#adbox p{margin:6px 0}
@@ -192,6 +193,7 @@ body.phone #tut .tb{margin-top:5px;position:sticky;bottom:-6px;background:#fffaf
  <div class="grp"><small>Add</small>
   <button class="b" data-add="box">Cube</button><button class="b" data-add="sphere">Sphere</button><button class="b" data-add="cyl">Cylinder</button><button class="b" data-add="tube">Hollow Cyl</button><button class="b" data-add="sausage">Sausage</button><button class="b" data-add="cone">Cone</button><button class="b" data-add="pyr">Pyramid</button><button class="b" data-add="prism">Prism</button><button class="b" data-add="torus">Torus</button><button class="b" data-add="ico">Icosphere</button><button class="b" data-add="plane">Plane</button><button class="b" data-add="knot">Knot</button><button class="b" data-add="air">Air block</button>
  </div>
+ <div class="grp"><small>People</small><button class="b pri" data-cmd="humopen">🧍 Human builder</button></div>
  <div class="grp"><small>More</small><button class="b" data-add="roundbox">Rounded Box</button><button class="b" data-add="wedge">Wedge</button><button class="b" data-add="dome">Dome</button><button class="b" data-add="arch">Arch</button><button class="b" data-add="spring">Spring</button><button class="b" data-add="star">Star</button><button class="b" data-add="heart">Heart</button><button class="b" data-add="gear">Gear</button><button class="b" data-add="plus">Plus</button><button class="b" data-add="egg">Egg</button><button class="b" data-add="teardrop">Teardrop</button><button class="b" data-add="gem">Gem</button><button class="b" data-cmd="text3d">3D Text</button><button class="b pri" data-cmd="stuffs">Stuffs ▾</button><button class="b" data-cmd="addattach">Attach point</button>
  </div>
  <div class="grp" id="libGrp"><small>My parts</small></div>
@@ -321,6 +323,7 @@ body.phone #tut .tb{margin-top:5px;position:sticky;bottom:-6px;background:#fffaf
 </div>
 <div id="cbbar" hidden></div>
 <div id="adbox" hidden></div>
+<div id="humm" hidden><div class="card"><h3>🧍 Human builder</h3><div id="humbody"></div><div class="tools"><button class="b" data-cmd="humclose">Close</button></div></div></div>
 <div id="libm" hidden><div class="card">
  <h3>🧰 Tool library <span class="mut" id="libcount"></span></h3>
  <p class="mut">One click each, on the selected part (or just the points you picked in Edit verts). <b>Strength</b> = how much (0.5 is a good start, negative flips it). <b>Axis</b> = which way is "up" for the tool. Don't like it? Ctrl+Z / Undo.</p>
@@ -2797,7 +2800,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.05.2',MB_NOTE='Fixed: buttons work again (plus the new 🧰 Tool library)';
+const MB_VER='2026.12.05.3',MB_NOTE='🧍 Human builder: posable people with joints, styles, hair, poses';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -2888,6 +2891,131 @@ $('#amodal').addEventListener('click',e=>{
  if(r){$('#amodal').hidden=true;$('#cmodal').hidden=false;cbJoin(r.dataset.room,true,false)}
 });
 adInit();
+
+/* ---------- 🧍 Human builder: a posable figure made of parts, with real joints (groups) you can rotate and animate ---------- */
+const HUM={style:'smooth',height:1.75,build:'normal',prop:'real',shape:'neutral',skin:'#d39a76',shirt:'#3b6fd8',pants:'#2b2f3a',shoes:'#222222',hair:'short',hairCol:'#3a2414',clothes:true,face:true,fingers:true,pose:'stand'};
+const HUM_POSES={
+ stand:{shoulderL:[0,0,8],shoulderR:[0,0,-8]},
+ tpose:{shoulderL:[0,0,90],shoulderR:[0,0,-90]},
+ apose:{shoulderL:[0,0,45],shoulderR:[0,0,-45]},
+ walk:{hipL:[20,0,0],kneeL:[25,0,0],hipR:[-25,0,0],shoulderL:[-20,0,6],shoulderR:[20,0,-6],elbowL:[-15,0,0],elbowR:[-10,0,0]},
+ run:{spine:[10,0,0],hipL:[35,0,0],kneeL:[90,0,0],hipR:[-60,0,0],kneeR:[40,0,0],shoulderL:[-45,0,8],shoulderR:[45,0,-8],elbowL:[-90,0,0],elbowR:[-90,0,0]},
+ sit:{hipL:[-90,0,4],hipR:[-90,0,-4],kneeL:[90,0,0],kneeR:[90,0,0],shoulderL:[-20,0,6],shoulderR:[-20,0,-6],elbowL:[-30,0,0],elbowR:[-30,0,0]},
+ wave:{shoulderL:[0,0,8],shoulderR:[0,0,-120],elbowR:[0,0,-40],head:[0,-10,0]},
+ jump:{spine:[-5,0,0],shoulderL:[0,0,150],shoulderR:[0,0,-150],hipL:[-40,0,5],hipR:[-40,0,-5],kneeL:[70,0,0],kneeR:[70,0,0]},
+ kneel:{hipL:[-90,0,0],kneeL:[90,0,0],hipR:[10,0,0],kneeR:[90,0,0],shoulderL:[0,0,10],shoulderR:[0,0,-10]},
+ think:{head:[10,0,8],shoulderR:[-35,0,-10],elbowR:[-130,0,0],wristR:[0,0,-20],shoulderL:[-15,0,20],elbowL:[-80,0,0]},
+ hero:{spine:[-5,0,0],shoulderL:[0,0,35],shoulderR:[0,0,-35],elbowL:[0,40,60],elbowR:[0,-40,-60],hipL:[0,0,10],hipR:[0,0,-10],head:[-8,0,0]}
+};
+function buildHuman(){
+ if(edit)exitEdit();
+ const o={...HUM},H=Math.max(.2,+o.height||1.75),Nh={real:7.5,hero:8,stylised:6,cartoon:4.5,chibi:3}[o.prop]||7.5,hh=H/Nh,cartoon=o.prop==='cartoon'||o.prop==='chibi';
+ const neckL=hh*(o.prop==='chibi'?.1:cartoon?.18:.28),Hb=H-hh-neckL,u=Hb/1.47;
+ const bw={thin:.84,normal:1,strong:1.12,chubby:1.22}[o.build]||1,armW=o.build==='strong'?1.35:bw,belly=o.build==='chubby'?1.4:o.build==='strong'?.95:1;
+ const shW={neutral:1,broad:1.18,curvy:.94}[o.shape]||1,hipW={neutral:1,broad:.95,curvy:1.2}[o.shape]||1,chest={neutral:1,broad:1.12,curvy:1}[o.shape]||1;
+ const Y={ankle:.05*Hb,knee:.3*Hb,hip:.575*Hb,waist:.7*Hb,chest:.845*Hb,shoulder:.955*Hb,neck:Hb};
+ const skin=o.skin,shirt=o.clothes?o.shirt:skin,pants=o.clothes?o.pants:skin,shoes=o.clothes?o.shoes:skin,hc=o.hairCol,blocky=o.style==='blocky',low=o.style==='lowpoly';
+ const t=orbit.target,root={id:nid++,name:uniqueName('Human'),kind:'group',vis:true,lock:false,open:true,parent:null,human:true,pos:[r4(Math.round(t.x*2)/2),0,r4(Math.round(t.z*2)/2)],rot:[0,0,0],scl:[1,1,1]};objs.push(root);
+ const G=(name,joint,parent,pos)=>{const g={id:nid++,name:uniqueName(name),kind:'group',vis:true,lock:false,open:false,parent,joint,pos:pos.map(r4),rot:[0,0,0],scl:[1,1,1]};objs.push(g);return g.id};
+ const B=(name,parent,pos,half,col,extra)=>{ // one body part: an ellipsoid (smooth / low-poly) or a rounded box (blocky)
+  let m;
+  if(blocky){m=newObj('roundbox',name);Object.assign(m.params,{w:r4(half[0]*2),h:r4(half[1]*2),d:r4(half[2]*2),r:r4(Math.min(...half)*.35),seg:3});m.smooth=true}
+  else{m=newObj('sphere',name);Object.assign(m.params,{r:1,ws:low?7:22,hs:low?5:14});m.scl=half.map(r4);m.smooth=!low}
+  Object.assign(m,{parent,pos:pos.map(r4),color:col,rough:.75,metal:0},extra||{});objs.push(m);return m.id};
+ const ball=(name,parent,r,col)=>{if(!blocky)B(name,parent,[0,0,0],[r,r,r],col)};
+ // hips + legs
+ const hips=G('Hips','hips',root.id,[0,Y.hip,0]);
+ B('Pelvis',hips,[0,.035*u,0],[.155*u*hipW*bw,.1*u,.11*u*bw],pants);
+ for(const [S,s] of [['L',1],['R',-1]]){
+  const thl=Y.hip-Y.knee,shl=Y.knee-Y.ankle,th=.072*u*bw*(o.shape==='curvy'?1.08:1),sh=.05*u*bw;
+  const hp=G('Hip '+S,'hip'+S,hips,[s*.092*u*hipW*bw,0,0]);
+  B('Thigh '+S,hp,[0,-thl/2,0],[th,thl/2*1.06,th*1.02],pants);
+  const kn=G('Knee '+S,'knee'+S,hp,[0,-thl,0]);ball('Knee cap '+S,kn,sh*1.12,pants);
+  B('Shin '+S,kn,[0,-shl/2,0],[sh,shl/2*1.06,sh*1.05],pants);
+  const an=G('Ankle '+S,'ankle'+S,kn,[0,-shl,0]);
+  B('Foot '+S,an,[0,-Y.ankle+.042*u,.07*u],[.048*u*bw,.042*u,.13*u],shoes);
+ }
+ // torso
+ const spine=G('Spine','spine',hips,[0,Y.waist-Y.hip,0]);
+ B('Belly',spine,[0,0,.005*u*(belly-1)*6],[.138*u*bw*belly,.12*u,.1*u*bw*belly],shirt);
+ B('Chest',spine,[0,Y.chest-Y.waist,0],[.165*u*shW*bw*chest,.155*u,.11*u*bw*chest],shirt);
+ // arms
+ for(const [S,s] of [['L',1],['R',-1]]){
+  const ual=.3*u,fal=.26*u,hl=.19*u,ua=.046*u*armW,fa=.037*u*armW;
+  const sp=G('Shoulder '+S,'shoulder'+S,spine,[s*.185*u*shW*bw,Y.shoulder-Y.waist,0]);
+  ball('Deltoid '+S,sp,ua*1.25,shirt);
+  B('Upper arm '+S,sp,[0,-ual/2,0],[ua,ual/2*1.06,ua],o.clothes?shirt:skin);
+  const el=G('Elbow '+S,'elbow'+S,sp,[0,-ual,0]);ball('Elbow joint '+S,el,fa*1.08,skin);
+  B('Forearm '+S,el,[0,-fal/2,0],[fa,fal/2*1.06,fa*.95],skin);
+  const wr=G('Wrist '+S,'wrist'+S,el,[0,-fal,0]);
+  if(o.fingers&&!blocky){
+   B('Palm '+S,wr,[0,-hl*.27,0],[.02*u,hl*.27,.043*u],skin);
+   [-1.5,-.5,.5,1.5].forEach((z,i)=>{const fl=(.08+(i===1||i===2?.012:0))*u;B('Finger '+(i+1)+' '+S,wr,[0,-hl*.54-fl/2,z*.022*u],[.011*u,fl/2,.0105*u],skin)});
+   B('Thumb '+S,wr,[s*-.006*u,-hl*.3,.05*u],[.012*u,.035*u,.012*u],skin,{rot:[35,0,0]});
+  }else B('Hand '+S,wr,[0,-hl*.5,0],[.022*u,hl*.5,.045*u],skin);
+ }
+ // neck + head + face + hair
+ const neck=G('Neck','neck',spine,[0,Y.neck-Y.waist-.02*u,0]);
+ B('Neck',neck,[0,neckL/2+.01*u,0],[.055*u*(cartoon?1.3:1),neckL/2+.03*u,.055*u*(cartoon?1.3:1)],skin);
+ const head=G('Head','head',neck,[0,neckL,0]),hw=cartoon?.47:.4,hd=cartoon?.47:.45;
+ B('Skull',head,[0,hh*.5,0],[hh*hw,hh*.5,hh*hd],skin);
+ if(o.face){
+  const ez=hh*hd*.88,ey=hh*.5,es=hh*(cartoon?.1:.065);
+  for(const [S,s] of [['L',1],['R',-1]]){
+   B('Eye '+S,head,[s*hh*hw*.4,ey,ez],[es,es,es*.6],'#ffffff',{rough:.3});
+   B('Pupil '+S,head,[s*hh*hw*.4,ey,ez+es*.5],[es*.5,es*.5,es*.25],'#1a1a1a',{rough:.2});
+   B('Brow '+S,head,[s*hh*hw*.4,ey+es*1.9,hh*hd*.92],[es*1.2,hh*.014,hh*.02],hc);
+   if(!cartoon)B('Ear '+S,head,[s*hh*hw*.98,hh*.47,0],[hh*.04,hh*.1,hh*.065],skin);
+  }
+  B('Nose',head,[0,hh*.38,hh*hd*.98],[hh*.035,hh*(cartoon?.035:.06),hh*.05],skin);
+  B('Mouth',head,[0,hh*.22,hh*hd*.9],[hh*.09,hh*.014,hh*.02],'#8a3b3b');
+ }
+ if(o.hair!=='none'){
+  if(blocky)B('Hair',head,[0,hh*.93,-hh*.02],[hh*hw*1.06,hh*.13,hh*hd*1.06],hc);
+  else{const d=newObj('dome','Hair');Object.assign(d.params,{r:1,ws:low?7:24,hs:low?4:10});Object.assign(d,{parent:head,pos:[0,hh*.52,-hh*.03].map(r4),rot:[-14,0,0],scl:[hh*hw*1.08,hh*.55,hh*hd*1.1].map(r4),color:hc,rough:.85,smooth:!low});objs.push(d)}
+  if(o.hair==='long')B('Long hair',head,[0,hh*.28,-hh*hd*.75],[hh*hw*.95,hh*.42,hh*.16],hc);
+  if(o.hair==='bun')B('Bun',head,[0,hh*.92,-hh*hd*.75],[hh*.17,hh*.17,hh*.17],hc);
+  if(o.hair==='ponytail'){B('Ponytail tie',head,[0,hh*.7,-hh*hd*1.02],[hh*.06,hh*.06,hh*.06],hc);B('Ponytail',head,[0,hh*.42,-hh*hd*1.12],[hh*.09,hh*.3,hh*.09],hc,{rot:[-15,0,0]})}
+  if(o.hair==='spiky')for(let i=0;i<7;i++){const a=(i/7)*Math.PI*2,c=newObj('cone','Spike '+(i+1));Object.assign(c.params,{r:hh*.09,h:hh*.3,seg:low?4:10});
+   Object.assign(c,{parent:head,pos:[Math.cos(a)*hh*hw*.55,hh*.95,Math.sin(a)*hh*hd*.55-hh*.05].map(r4),rot:[r4(Math.sin(a)*25),0,r4(-Math.cos(a)*25)],color:hc,rough:.85});objs.push(c)}
+  if(o.hair==='afro')B('Afro',head,[0,hh*.72,-hh*.05],[hh*hw*1.45,hh*.55,hh*hd*1.4],hc,{rough:.95});
+ }
+ poseTree(root.id,o.pose);
+ rebuildAll();msel=new Set([root.id]);sel=root.id;select(root.id);commit();
+ toast('🧍 Added a human. Rotate the joint groups (Shoulder L, Knee R…) to pose it, or use the pose buttons.');
+}
+function humanRoot(id){let o=byId(id);while(o&&!o.human)o=o.parent!=null?byId(o.parent):null;return o}
+function poseTree(rootId,name){const P=HUM_POSES[name]||{};for(const j of descOf(rootId))if(j.joint)j.rot=(P[j.joint]||[0,0,0]).slice()}
+function poseHuman(name){const r=sel!=null&&humanRoot(sel);if(!r)return toast('Select a human made with the Human builder first (any part of it is fine)');if(edit)exitEdit();
+ poseTree(r.id,name);rebuildAll();select(sel);commit();toast('Pose: '+name)}
+function mirrorPose(){const r=sel!=null&&humanRoot(sel);if(!r)return toast('Select a human first');const J=new Map(descOf(r.id).filter(j=>j.joint).map(j=>[j.joint,j]));
+ const snapR=new Map([...J].map(([k,j])=>[k,j.rot.slice()]));
+ for(const [k,j] of J){const o=k.endsWith('L')?k.slice(0,-1)+'R':k.endsWith('R')?k.slice(0,-1)+'L':k,src=snapR.get(o)||j.rot;j.rot=[src[0],-src[1],-src[2]]}
+ rebuildAll();select(sel);commit();toast('Pose mirrored (left ↔ right)')}
+function humRender(){
+ const chip=(key,vals)=>vals.map(([v,l])=>`<button class="b${HUM[key]===v?' pri':''}" data-hk="${key}" data-hv="${v}">${l}</button>`).join('');
+ const sw=(key,cols)=>cols.map(c=>`<button class="b" data-hk="${key}" data-hv="${c}" title="${c}" style="background:${c};width:28px;height:28px;padding:0;${HUM[key]===c?'outline:3px solid var(--acc)':''}"></button>`).join('')+`<input type="color" data-hc="${key}" value="${HUM[key]}" style="width:34px;height:28px;padding:0;border:none">`;
+ $('#humbody').innerHTML=`
+ <b>Style</b><div class="tools">${chip('style',[['smooth','Smooth'],['blocky','Blocky'],['lowpoly','Low-poly']])}</div>
+ <b>Proportions</b><div class="tools">${chip('prop',[['real','Realistic'],['hero','Heroic (tall)'],['stylised','Stylised'],['cartoon','Cartoon'],['chibi','Chibi']])}</div>
+ <b>Build</b><div class="tools">${chip('build',[['thin','Thin'],['normal','Normal'],['strong','Strong'],['chubby','Chubby']])}</div>
+ <b>Shape</b><div class="tools">${chip('shape',[['neutral','Neutral'],['broad','Broad shoulders'],['curvy','Wide hips']])}</div>
+ <div class="tools"><label class="f" style="margin:0"><span>Height (m)</span><input type="number" id="humH" step="0.05" min="0.2" value="${HUM.height}" style="width:80px"></label>
+  <label class="chk"><input type="checkbox" data-hb="clothes" ${HUM.clothes?'checked':''}> Clothes</label><label class="chk"><input type="checkbox" data-hb="face" ${HUM.face?'checked':''}> Face</label><label class="chk"><input type="checkbox" data-hb="fingers" ${HUM.fingers?'checked':''}> Fingers</label></div>
+ <b>Skin</b><div class="tools">${sw('skin',['#f6d5bd','#ecbc9a','#d39a76','#b5774f','#8d5a3b','#64402a','#3f2618','#9fd16b','#7aa7ff'])}</div>
+ ${HUM.clothes?`<b>Shirt / pants / shoes</b><div class="tools">${sw('shirt',['#3b6fd8','#d83b3b','#2f9e57','#f0c419','#ffffff','#1e1e1e'])}</div><div class="tools">${sw('pants',['#2b2f3a','#3d5a8a','#6b5a44','#1e1e1e','#7a7f88'])}</div><div class="tools">${sw('shoes',['#222222','#ffffff','#7a4a22','#c0392b'])}</div>`:''}
+ <b>Hair</b><div class="tools">${chip('hair',[['none','Bald'],['short','Short'],['long','Long'],['bun','Bun'],['ponytail','Ponytail'],['spiky','Spiky'],['afro','Afro']])}</div>
+ ${HUM.hair!=='none'?`<div class="tools">${sw('hairCol',['#1b1210','#3a2414','#7a4a22','#c88a3a','#e8d07a','#a8a8a8','#d8452b','#5b6cff'])}</div>`:''}
+ <b>Start pose</b><div class="tools">${chip('pose',Object.keys(HUM_POSES).map(k=>[k,k[0].toUpperCase()+k.slice(1)]))}</div>
+ <div class="tools"><button class="b pri" data-cmd="humadd">🧍 Add human</button></div>
+ <hr><b>Pose the selected human</b><div class="tools">${Object.keys(HUM_POSES).map(k=>`<button class="b" data-hpose="${k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}<button class="b" data-cmd="hummirror">Mirror pose</button></div>
+ <p class="mut">Every joint is a group (Hips, Spine, Neck, Head, Shoulder, Elbow, Wrist, Hip, Knee, Ankle — L and R). Select one in the Parts list and Rotate it to pose by hand; in Animate, key the joints to make walk cycles and waves.</p>`;
+}
+Object.assign(CMD,{humopen:()=>{$('#humm').hidden=false;humRender()},humclose:()=>{$('#humm').hidden=true},humadd:()=>{buildHuman();$('#humm').hidden=true},hummirror:mirrorPose});
+$('#humm').addEventListener('click',e=>{if(e.target.id==='humm')return $('#humm').hidden=true;const k=e.target.closest('[data-hk]');if(k){HUM[k.dataset.hk]=k.dataset.hv;return humRender()}
+ const p=e.target.closest('[data-hpose]');if(p)poseHuman(p.dataset.hpose)});
+$('#humm').addEventListener('input',e=>{const t=e.target;if(t.id==='humH')HUM.height=parseFloat(t.value)||1.75;if(t.dataset.hc)HUM[t.dataset.hc]=t.value});
+$('#humm').addEventListener('change',e=>{const t=e.target;if(t.dataset.hb){HUM[t.dataset.hb]=t.checked;humRender()}if(t.dataset.hc)humRender()});
 
 /* ---------- 🧰 Tool library: 100+ one-click shapers (use Strength + Along axis; work on picked points in Edit verts) ---------- */
 const TLIB=[];const L=(c,n,f,weld)=>TLIB.push({c,n,f,weld:!!weld});

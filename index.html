@@ -1519,7 +1519,7 @@ function scPlanePt(e){const r=renderer.domElement.getBoundingClientRect();ndc.se
 function scVN(g,na){const n=new THREE.Vector3();for(const i of ed.groups[g])n.x+=na.getX(i),n.y+=na.getY(i),n.z+=na.getZ(i);return n.lengthSq()<1e-12?null:n.normalize()}
 const scMir=v=>new THREE.Vector3(-v.x,v.y,v.z);
 function scPass(src,c,hn,k,dl,mir){ // one dab at centre c (local) with surface normal hn
- const ra=ed.pts.geometry.attributes.position,na=ed.m.geometry.attributes.normal,R=sc.R,inv=(scInv||sc.ctrl)?-1:1,b=sc.shift?'smooth':scBrush,st=scS*k;
+ const ra=ed.pts.geometry.attributes.position,na=ed.m.geometry.attributes.normal,R=sc.Rd||sc.R,inv=(scInv||sc.ctrl)?-1:1,b=sc.shift?'smooth':scBrush,st=scS*k;
  const q=new THREE.Vector3(),a=new THREE.Vector3(),t=new THREE.Vector3();
  for(let g=0;g<ed.groups.length;g++){
   q.set(src[g*3],src[g*3+1],src[g*3+2]);const d=q.distanceTo(c);if(d>=R)continue;
@@ -1556,6 +1556,8 @@ function scFinish(){const ra=ed.pts.geometry.attributes.position,pa=ed.m.geometr
  pa.needsUpdate=ra.needsUpdate=true;const geo=ed.m.geometry;geo.computeVertexNormals();geo.computeBoundingSphere();geo.computeBoundingBox();ed.pts.geometry.computeBoundingSphere()}
 function scDab(h,k,dl){
  const src=ed.pts.geometry.attributes.position.array.slice();
+ // never let the brush fall between points: if it's smaller than the gap to the nearest points, widen it just enough to grab them
+ {let d1=Infinity,d2=Infinity;const c=h.p;for(let i=0;i<src.length;i+=3){const d=Math.hypot(src[i]-c.x,src[i+1]-c.y,src[i+2]-c.z);if(d<d1){d2=d1;d1=d}else if(d<d2)d2=d}sc.Rd=Math.max(sc.R,(isFinite(d2)?d2:d1)*1.35)}
  scPass(src,h.p,h.n,k,dl,false);
  if(scSym&&Math.abs(h.p.x)>sc.R*.25){const src2=ed.pts.geometry.attributes.position.array.slice();scPass(src2,scMir(h.p),scMir(h.n),k,dl?scMir(dl):null,true)}
  else if(scSym&&scBrush!=='smooth'){/* near the middle: one pass already covers both sides */}
@@ -1575,7 +1577,7 @@ function scRingAt(h){
 }
 vp.addEventListener('pointermove',e=>{if(sc||!edit||!ed||!sculptOn){if(scRing.visible&&!sc)scRingAt(null);return}scRingAt(scHit(e))});
 vp.addEventListener('pointerleave',()=>{if(!sc)scRingAt(null)});
-function scGrabWeights(c){const ra=ed.pts.geometry.attributes.position,m=new Map(),q=new THREE.Vector3();for(let g=0;g<ed.groups.length;g++){q.set(ra.getX(g),ra.getY(g),ra.getZ(g));const w=scW(q.distanceTo(c),sc.R);if(w>0)m.set(g,w)}return m}
+function scGrabWeights(c){const ra=ed.pts.geometry.attributes.position,m=new Map(),q=new THREE.Vector3();let d1=Infinity,d2=Infinity;for(let g=0;g<ed.groups.length;g++){q.set(ra.getX(g),ra.getY(g),ra.getZ(g));const d=q.distanceTo(c);if(d<d1){d2=d1;d1=d}else if(d<d2)d2=d}const R=Math.max(sc.R,(isFinite(d2)?d2:d1)*1.35);for(let g=0;g<ed.groups.length;g++){q.set(ra.getX(g),ra.getY(g),ra.getZ(g));const w=scW(q.distanceTo(c),R);if(w>0)m.set(g,w)}return m}
 vp.addEventListener('pointerdown',e=>{
  if(!edit||!ed||!sculptOn||tDown||boxMode||sdrag||box||e.button>0)return;
  if(tc.object&&tc.axis!==null)return;
@@ -2880,7 +2882,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.05.9',MB_NOTE='Sculpt: brush ring shows where you will hit, symmetry off by default, Press stays straight';
+const MB_VER='2026.12.08.1',MB_NOTE='Sculpt: no brush size limit, and tiny brushes always grab the nearest points';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -2980,7 +2982,7 @@ function renderSculpt(){
  <div class="tools"><button class="b" data-cmd="sbase_ball">Clay ball</button><button class="b" data-cmd="sbase_head">Head blank</button><button class="b" data-cmd="sbase_block">Clay block</button><button class="b" data-cmd="sbase_tube">Clay tube</button></div>
  <div class="tools">${Object.entries(SC_BR).map(([k,n])=>`<button class="b ${on&&scBrush===k?'on pri':''}" data-cmd="scb_${k}" title="${SC_TIP[k]||''}">${n}</button>`).join('')}</div>
  ${on?`<p class="mut" style="margin:4px 0"><b>${SC_BR[scBrush]}</b>: ${SC_TIP[scBrush]||''}</p>`:''}
- <label class="f"><span>Size</span><input type="range" data-sc="scR" min="0.02" max="0.6" step="0.01" value="${scR}"></label>
+ <label class="f"><span>Size</span><span style="display:flex;gap:6px;align-items:center"><input type="range" data-sc="scR" min="0.005" max="1.5" step="0.005" value="${Math.min(1.5,scR)}" style="flex:1"><input type="number" data-sc="scR" min="0.001" step="0.01" value="${scR}" style="width:64px"></span></label>
  <label class="f"><span>Strength</span><input type="range" data-sc="scS" min="0.05" max="1" step="0.05" value="${scS}"></label>
  <label class="chk"><input type="checkbox" data-sc="scSym" ${scSym?'checked':''}> X symmetry (also sculpts the other side — blue ring)</label>
  <label class="chk"><input type="checkbox" data-sc="scInv" ${scInv?'checked':''}> Invert (or hold Ctrl)</label>
@@ -2995,7 +2997,7 @@ Object.assign(CMD,{
  sculptdel:()=>{const o=cur();if(!o)return toast('Select a part first');sculptOn=false;if(edit)exitEdit();CMD.del();toast('Deleted '+o.name+' (Undo brings it back)');renderProps()},
  sculptdetail:()=>{if(!cur()||isG(cur()))return toast('Select a part first');shapeOp('subdiv','Add detail');renderSculpt()}
 });
-$('#sculptp').addEventListener('input',e=>{const k=e.target.dataset.sc;if(!k)return;if(k==='scR')scR=+e.target.value;else if(k==='scS')scS=+e.target.value;else if(k==='scSym')scSym=e.target.checked;else if(k==='scInv')scInv=e.target.checked;else if(k==='scFall')scFall=e.target.value});
+$('#sculptp').addEventListener('input',e=>{const k=e.target.dataset.sc;if(!k)return;if(k==='scR'){const v=+e.target.value;if(!(v>0))return;scR=v;document.querySelectorAll('#sculptp [data-sc=scR]').forEach(x=>{if(x!==e.target)x.value=x.type==='range'?Math.min(1.5,v):v})}else if(k==='scS')scS=+e.target.value;else if(k==='scSym')scSym=e.target.checked;else if(k==='scInv')scInv=e.target.checked;else if(k==='scFall')scFall=e.target.value});
 $('#dock').addEventListener('click',e=>{if(e.target.closest('[data-ph=sculpt]'))setTimeout(renderSculpt,0)});
 for(const k in SC_BR)CMD['scb_'+k]=()=>setBrush(k);
 Object.assign(CMD,{sbase_ball:()=>sculptBase('ball'),sbase_head:()=>sculptBase('head'),sbase_block:()=>sculptBase('block'),sbase_tube:()=>sculptBase('tube')});

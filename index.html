@@ -77,6 +77,8 @@ footer{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padd
 .cdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
 #cbbar{position:fixed;top:64px;right:10px;z-index:8;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:60vw;pointer-events:none}
 #cbbar[hidden]{display:none}
+#pxbar{position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:9;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;box-shadow:0 6px 20px rgba(0,0,0,.3)}#pxbar[hidden]{display:none}
+body.phone #pxbar{top:8px}
 body.phone #cbbar{top:auto;bottom:calc(76px + env(safe-area-inset-bottom));right:8px;max-width:90vw}
 #upbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--panel);border:2px solid var(--acc);border-radius:12px;padding:8px 12px;box-shadow:0 8px 30px rgba(0,0,0,.35);max-width:calc(100vw - 20px);font-size:14px}
 #upbar[hidden]{display:none}
@@ -214,7 +216,7 @@ body.phone #tut .tb{margin-top:5px;position:sticky;bottom:-6px;background:#fffaf
   <button class="b" data-cmd="vpersp">3D</button><button class="b" data-cmd="vtop">Top</button><button class="b" data-cmd="vfront">Front</button><button class="b" data-cmd="vright">Side</button><button class="b" data-cmd="focus">Focus<kbd>F</kbd></button><label class="b" title="Background colour" style="display:inline-flex;align-items:center;gap:6px">BG <input type="color" id="bgCol" value="#2b2d33" style="width:26px;height:20px;padding:0;border:0;background:none;cursor:pointer"></label><button class="b" data-cmd="bgreset" title="Default background">BG reset</button><button class="b on" data-cmd="grid">Grid</button><button class="b on" data-cmd="axes">Axes</button><button class="b on" data-cmd="pivdot">Pivot dot</button><button class="b on" data-cmd="airshow">Air</button><button class="b" data-cmd="wireall">Wire</button><button class="b" data-cmd="phone">Phone mode</button><button class="b" data-cmd="glowfx">Glow</button>
  </div>
  <div class="grp"><small>File</small>
-  <button class="b" data-cmd="sculptpanel">🗿 Sculpt</button><button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Send to device</button><button class="b" data-cmd="collab">Collab</button><button class="b" data-cmd="admin" hidden>🛡️ Admin</button><button class="b pri" data-cmd="expjson">Export JSON</button><button class="b" data-cmd="export">Export…</button><button class="b" data-cmd="import">Import OBJ</button><button class="b" data-cmd="save">Save project</button><button class="b" data-cmd="open">Open project</button><button class="b" data-cmd="new">New project</button><button class="b pri" data-cmd="learn">🎓 Learn 3D</button>
+  <button class="b" data-cmd="sculptpanel">🗿 Sculpt</button><button class="b" data-cmd="pxtoggle">⚛ Physics</button><button class="b" data-cmd="projects">Projects</button><button class="b" data-cmd="link">Send to device</button><button class="b" data-cmd="collab">Collab</button><button class="b" data-cmd="admin" hidden>🛡️ Admin</button><button class="b pri" data-cmd="expjson">Export JSON</button><button class="b" data-cmd="export">Export…</button><button class="b" data-cmd="import">Import OBJ</button><button class="b" data-cmd="save">Save project</button><button class="b" data-cmd="open">Open project</button><button class="b" data-cmd="new">New project</button><button class="b pri" data-cmd="learn">🎓 Learn 3D</button>
  </div>
 </header>
 
@@ -328,6 +330,7 @@ body.phone #tut .tb{margin-top:5px;position:sticky;bottom:-6px;background:#fffaf
  </div>
 </div>
 <div id="cbbar" hidden></div>
+<div id="pxbar" hidden></div>
 <div id="adbox" hidden></div>
 <div id="libm" hidden><div class="card">
  <h3>🧰 Tool library <span class="mut" id="libcount"></span></h3>
@@ -2889,7 +2892,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.08.2',MB_NOTE='Sculpt: Auto smooth stops the surface going jagged';
+const MB_VER='2026.12.21.1',MB_NOTE='⚛ Physics: Play/Pause, moving parts, per-part gravity, hinges and motors';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -2980,6 +2983,132 @@ $('#amodal').addEventListener('click',e=>{
  if(r){$('#amodal').hidden=true;$('#cmodal').hidden=false;cbJoin(r.dataset.room,true,false)}
 });
 adInit();
+
+/* ---------- ⚛ Physics: Play / Pause / Stop, per-part solid/moving/ghost, per-part gravity, joints with motors (cannon.js) ---------- */
+const PX={on:false,run:false,paused:false,world:null,bodies:[],byMesh:new Map(),cons:[],g:9.8,floor:true,raf:0,last:0};
+try{PX.on=localStorage.getItem('mb-physics')==='1';PX.g=+(localStorage.getItem('mb-physics-g')||9.8);PX.floor=localStorage.getItem('mb-physics-floor')!=='0'}catch(e){}
+const pxSave=()=>{try{localStorage.setItem('mb-physics',PX.on?'1':'0');localStorage.setItem('mb-physics-g',PX.g);localStorage.setItem('mb-physics-floor',PX.floor?'1':'0')}catch(e){}};
+function pxLoad(){return window.CANNON?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js';s.onload=res;s.onerror=()=>rej(new Error('load'));document.head.appendChild(s)})}
+const pxDef=o=>Object.assign({mode:'static',grav:true,mass:1,bounce:.2,fric:.5,jtype:'none',jto:-1,jaxis:1,jmotor:0},o.phys||{});
+function pxOwner(o){ // the object whose body this part belongs to
+ let best=null;for(let a=o;a;a=a.parent!=null?byId(a.parent):null){const d=pxDef(a);if(d.mode==='dyn')best=a}
+ return best||o;
+}
+function pxBuild(){
+ const C=CANNON,w=new C.World();w.gravity.set(0,-PX.g,0);w.broadphase=new C.NaiveBroadphase();w.solver.iterations=12;w.allowSleep=false;
+ w.defaultContactMaterial.friction=.4;w.defaultContactMaterial.restitution=.1;
+ PX.world=w;PX.bodies=[];PX.byMesh=new Map();PX.cons=[];const bodyOf=new Map();
+ if(PX.floor){const fm=new C.Material();fm.friction=.8;fm.restitution=Math.sqrt(.5);const f=new C.Body({mass:0,material:fm});f.addShape(new C.Plane());f.quaternion.setFromAxisAngle(new C.Vec3(1,0,0),-Math.PI/2);w.addBody(f);PX.floorBody=f}
+ PX.ground=new C.Body({mass:0});w.addBody(PX.ground);
+ for(const o of objs){
+  const d=pxDef(o);if(d.mode==='off')continue;
+  if(pxOwner(o)!==o)continue; // part of a moving group's body
+  if(ancestors(o).some(a=>pxDef(a).mode==='dyn'))continue;
+  const node=N(o.id);if(!node)continue;node.updateWorldMatrix(true,true);
+  const meshes=[];const isDyn=d.mode==='dyn';
+  if(isDyn||!isG(o)){node.traverse(ch=>{if(!ch.isMesh||!ch.geometry||!ch.geometry.attributes.position||ch.userData.id==null)return;let vis=true;for(let p=ch;p&&p!==scene;p=p.parent)if(!p.visible)vis=false;if(!vis)return;
+    meshes.push(ch)})}
+  if(!meshes.length)continue;
+  const P=node.getWorldPosition(new THREE.Vector3()),Q=node.getWorldQuaternion(new THREE.Quaternion());
+  const bodyM=new THREE.Matrix4().compose(P,Q,new THREE.Vector3(1,1,1)),inv=bodyM.clone().invert();
+  const mat=new C.Material();mat.friction=Math.max(0,d.fric);mat.restitution=Math.sqrt(Math.max(0,Math.min(1,d.bounce)));
+  const b=new C.Body({mass:isDyn?Math.max(.01,+d.mass||1):0,material:mat});b.position.set(P.x,P.y,P.z);b.quaternion.set(Q.x,Q.y,Q.z,Q.w);
+  b.linearDamping=.05;b.angularDamping=.08;
+  for(const m of meshes){
+   const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();const bb=g.boundingBox;if(!isFinite(bb.min.x))continue;
+   const rel=inv.clone().multiply(m.matrixWorld),pos=new THREE.Vector3(),q=new THREE.Quaternion(),sc=new THREE.Vector3();rel.decompose(pos,q,sc);
+   const c=bb.getCenter(new THREE.Vector3()).multiply(sc).applyQuaternion(q).add(pos),sz=bb.getSize(new THREE.Vector3()).multiply(new THREE.Vector3(Math.abs(sc.x),Math.abs(sc.y),Math.abs(sc.z)));
+   const ob=byId(m.userData&&m.userData.id)||null,isBall=ob&&ob.type==='sphere'&&Math.abs(sz.x-sz.y)<1e-3*Math.max(sz.x,1)&&Math.abs(sz.x-sz.z)<1e-3*Math.max(sz.x,1);
+   const shape=isBall?new C.Sphere(sz.x/2):new C.Box(new C.Vec3(Math.max(.005,sz.x/2),Math.max(.005,sz.y/2),Math.max(.005,sz.z/2)));
+   b.addShape(shape,new C.Vec3(c.x,c.y,c.z),new C.Quaternion(q.x,q.y,q.z,q.w));PX.byMesh.set(m,b);
+  }
+  if(!b.shapes.length)continue;
+  if(isDyn)b.updateMassProperties();
+  b.pxObj=o;b.pxNode=node;b.pxNoGrav=isDyn&&!d.grav;w.addBody(b);PX.bodies.push(b);bodyOf.set(o.id,b);
+ }
+ const bodyFor=id=>{let o=byId(id);while(o){if(bodyOf.has(o.id))return bodyOf.get(o.id);o=o.parent!=null?byId(o.parent):null}return null};
+ // joints
+ for(const o of objs){const d=pxDef(o);if(d.jtype==='none')continue;const A=bodyFor(o.id);if(!A)continue;const B=d.jto>=0?(bodyFor(d.jto)||PX.ground):PX.ground;if(A===B)continue;
+  const node=N(o.id);node.updateWorldMatrix(true,false);const wp=node.getWorldPosition(new THREE.Vector3()),wq=node.getWorldQuaternion(new THREE.Quaternion());
+  const ax=new THREE.Vector3(d.jaxis===0?1:0,d.jaxis===1?1:0,d.jaxis===2?1:0).applyQuaternion(wq);
+  const toLocal=(body,v,isDir)=>{const q=new THREE.Quaternion(body.quaternion.x,body.quaternion.y,body.quaternion.z,body.quaternion.w).invert();const r=isDir?v.clone():v.clone().sub(new THREE.Vector3(body.position.x,body.position.y,body.position.z));r.applyQuaternion(q);return new C.Vec3(r.x,r.y,r.z)};
+  let c;
+  if(d.jtype==='hinge'){c=new C.HingeConstraint(A,B,{pivotA:toLocal(A,wp),axisA:toLocal(A,ax,true),pivotB:toLocal(B,wp),axisB:toLocal(B,ax,true),maxForce:1e6});
+   if(+d.jmotor){c.enableMotor();c.setMotorSpeed(+d.jmotor*D2R);c.motorEquation.maxForce=200*Math.max(1,A.mass+B.mass)}}
+  else if(d.jtype==='ball')c=new C.PointToPointConstraint(A,toLocal(A,wp),B,toLocal(B,wp));
+  else if(d.jtype==='weld')c=new C.LockConstraint(A,B);
+  if(c){w.addConstraint(c);PX.cons.push(c)}
+ }
+ w.addEventListener('preStep',()=>{for(const b of PX.bodies)if(b.pxNoGrav)b.force.y+=PX.g*b.mass});
+}
+function pxSync(){
+ const v=new THREE.Vector3(),q=new THREE.Quaternion(),pq=new THREE.Quaternion();
+ for(const b of PX.bodies){if(b.mass===0)continue;const n=b.pxNode;if(!n||!n.parent)continue;n.parent.updateWorldMatrix(true,false);
+  v.set(b.position.x,b.position.y,b.position.z);n.parent.worldToLocal(v);n.position.copy(v);
+  n.parent.getWorldQuaternion(pq).invert();q.set(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w);n.quaternion.copy(pq.multiply(q))}
+}
+function pxTick(t){
+ if(!PX.run)return;PX.raf=requestAnimationFrame(pxTick);
+ const dt=Math.min(.05,PX.last?(t-PX.last)/1000:1/60);PX.last=t;
+ if(!PX.paused){PX.world.step(1/60,dt,5);pxSync()}
+ if(tc.object)tc.detach();
+}
+async function pxPlay(){
+ if(PX.run){PX.paused=!PX.paused;pxBar();toast(PX.paused?'⏸ Paused':'▶ Playing');return}
+ try{await pxLoad()}catch(e){return toast("Couldn't load the physics engine (offline?)")}
+ if(edit)exitEdit();if(typeof sculptOn!=='undefined')sculptOn=false;
+ rebuildAll();tc.detach();
+ pxBuild();PX.run=true;PX.paused=false;PX.last=0;PX.raf=requestAnimationFrame(pxTick);pxBar();
+ const n=PX.bodies.filter(b=>b.mass>0).length;toast(n?'▶ Physics running — tap a moving part to push it':'▶ Running, but nothing is set to Moves. Select a part → Props → Physics → Moves');
+}
+function pxStop(keep){
+ if(!PX.run)return;cancelAnimationFrame(PX.raf);PX.run=false;PX.paused=false;
+ if(keep){for(const b of PX.bodies){if(b.mass===0)continue;const o=b.pxObj,n=b.pxNode;o.pos=[n.position.x,n.position.y,n.position.z].map(r4);o.rot=[n.rotation.x,n.rotation.y,n.rotation.z].map(x=>r4(x*R2D))}}
+ PX.world=null;PX.bodies=[];PX.byMesh=new Map();rebuildAll();select(sel);if(keep)commit();pxBar();toast(keep?'💾 Kept where everything landed':'⏹ Stopped — everything is back where it was');
+}
+// tap a moving part while running to give it a push
+vp.addEventListener('pointerdown',e=>{
+ if(!PX.run)return;
+ const r=renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,camera);
+ const hits=ray.intersectObjects([...PX.byMesh.keys()],false);for(const h of hits){const b=PX.byMesh.get(h.object);if(!b||b.mass===0)continue;
+  const d=ray.ray.direction,k=b.mass*3.5;e.stopPropagation();b.applyImpulse(new CANNON.Vec3(d.x*k,d.y*k+b.mass*1.5,d.z*k),new CANNON.Vec3(h.point.x,h.point.y,h.point.z));break}
+},true);
+function pxBar(){
+ const B=$('#pxbar');B.hidden=!PX.on;if(!PX.on)return;
+ B.innerHTML=`<button class="b ${PX.run&&!PX.paused?'':'pri'}" data-cmd="pxplay">${!PX.run?'▶ Play':PX.paused?'▶ Unpause':'⏸ Pause'}</button>${PX.run?`<button class="b" data-cmd="pxstop">⏹ Stop</button><button class="b" data-cmd="pxkeep" title="Stop and keep where things ended up">💾 Keep</button>`:''}
+ <label class="chk" style="margin:0"><input type="checkbox" id="pxfloor" ${PX.floor?'checked':''} ${PX.run?'disabled':''}> Floor</label>
+ <label style="display:flex;gap:4px;align-items:center;font-size:12px">Gravity<input type="number" id="pxg" step="0.5" value="${PX.g}" style="width:56px" ${PX.run?'disabled':''}></label>`;
+}
+function pxProps(){
+ const P=$('#props');if(!P||!PX.on||edit)return;const o=cur();if(!o)return;const d=pxDef(o);
+ const others=objs.filter(k=>k.id!==o.id).map(k=>`<option value="${k.id}" ${d.jto===k.id?'selected':''}>${esc(k.name)}</option>`).join('');
+ const box=document.createElement('div');box.id='pxbox';
+ box.innerHTML=`<h3 class="s">⚛ Physics</h3>
+ <label class="f"><span>Type</span><select data-px="mode">${[['static','Solid (stays put)'],['dyn','Moves (falls, rolls)'],['off','Ghost (no collision)']].map(([v,n])=>`<option value="${v}" ${d.mode===v?'selected':''}>${n}</option>`).join('')}</select></label>
+ ${d.mode==='dyn'?`<label class="chk"><input type="checkbox" data-px="grav" ${d.grav?'checked':''}> Gravity on this part</label>
+ <label class="f"><span>Mass</span><input type="number" data-px="mass" step="0.1" min="0.01" value="${d.mass}"></label>`:''}
+ <label class="f"><span>Bounce</span><input type="range" data-px="bounce" min="0" max="1" step="0.05" value="${d.bounce}"></label>
+ <label class="f"><span>Friction</span><input type="range" data-px="fric" min="0" max="1.5" step="0.05" value="${d.fric}"></label>
+ <label class="f"><span>Joint</span><select data-px="jtype">${[['none','None'],['hinge','Hinge (spins on one axis)'],['ball','Ball (swings any way)'],['weld','Weld (stuck together)']].map(([v,n])=>`<option value="${v}" ${d.jtype===v?'selected':''}>${n}</option>`).join('')}</select></label>
+ ${d.jtype!=='none'?`<label class="f"><span>Joined to</span><select data-px="jto"><option value="-1" ${d.jto<0?'selected':''}>The world (fixed point)</option>${others}</select></label>
+ ${d.jtype==='hinge'?`<label class="f"><span>Spin axis</span><select data-px="jaxis">${['X','Y','Z'].map((n,i)=>`<option value="${i}" ${d.jaxis===i?'selected':''}>${n} (this part's own)</option>`).join('')}</select></label>
+ <label class="f"><span>Motor °/s</span><input type="number" data-px="jmotor" step="15" value="${d.jmotor}"></label>`:''}
+ <p class="mut">The joint sits at this part's pivot. Wheels: Hinge to the car body + motor. Doors/pendulums: Hinge or Ball to the world.</p>`:''}
+ <p class="mut">Parts inside a "Moves" group move together as one. Press ▶ Play at the top to test it.</p>`;
+ P.appendChild(box);
+}
+{const _pxRP=renderProps;renderProps=function(){_pxRP();pxProps()}}
+document.addEventListener('change',e=>{const t=e.target,k=t.dataset&&t.dataset.px;if(!k){if(t.id==='pxfloor'){PX.floor=t.checked;pxSave()}if(t.id==='pxg'){PX.g=+t.value||0;pxSave()}return}
+ const o=cur();if(!o)return;const d=pxDef(o);
+ if(k==='grav')d.grav=t.checked;else if(k==='mode'||k==='jtype')d[k]=t.value;else d[k]=+t.value;
+ if(k==='jtype'&&d.jtype!=='none'&&d.jto<0&&o.parent!=null)d.jto=o.parent;
+ o.phys=d;commit();renderProps()});
+Object.assign(CMD,{
+ pxtoggle:()=>{if(PX.run)pxStop(false);PX.on=!PX.on;pxSave();pxBar();renderProps();toast(PX.on?'⚛ Physics on — set parts to Moves in Props, then ▶ Play':'Physics off')},
+ pxplay:pxPlay,pxstop:()=>pxStop(false),pxkeep:()=>pxStop(true)
+});
+addEventListener('keydown',e=>{if(!PX.on||e.target.closest('input,textarea,select'))return;if(e.code==='KeyP'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();pxPlay()}});
+pxBar();
 {const _du=doUndo,_dr=doRedo;doUndo=function(){if(edit&&sculptOn&&ed&&scSwap(SC_UNDO,SC_REDO,'↶ Undid last stroke'))return;_du()};doRedo=function(){if(edit&&sculptOn&&ed&&scSwap(SC_REDO,SC_UNDO,'↷ Redid stroke'))return;_dr()};CMD.undo=()=>doUndo();CMD.redo=()=>doRedo();CMD.scundo=scUndo;CMD.scredo=scRedo}
 /* ---------- 🗿 Sculpt panel (its own section between Parts and Props) ---------- */
 function renderSculpt(){

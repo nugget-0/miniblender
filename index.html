@@ -201,6 +201,7 @@ body.phone #tut .tb{margin-top:5px;position:sticky;bottom:-6px;background:#fffaf
   <button class="b" data-add="box">Cube</button><button class="b" data-add="sphere">Sphere</button><button class="b" data-add="cyl">Cylinder</button><button class="b" data-add="tube">Hollow Cyl</button><button class="b" data-add="sausage">Sausage</button><button class="b" data-add="cone">Cone</button><button class="b" data-add="pyr">Pyramid</button><button class="b" data-add="prism">Prism</button><button class="b" data-add="torus">Torus</button><button class="b" data-add="ico">Icosphere</button><button class="b" data-add="plane">Plane</button><button class="b" data-add="knot">Knot</button><button class="b" data-add="air">Air block</button>
  </div>
  <div class="grp"><small>Sculpt</small><button class="b" data-cmd="sbase_ball">Clay ball</button><button class="b" data-cmd="sbase_head">Head blank</button><button class="b" data-cmd="sbase_block">Clay block</button><button class="b" data-cmd="sbase_tube">Clay tube</button></div>
+ <div class="grp"><small>Bones</small><button class="b" data-cmd="bnadd">🦴 Add bone</button><button class="b" data-cmd="bnhuman">🦴 Human skeleton</button></div>
  <div class="grp"><small>More</small><button class="b" data-add="roundbox">Rounded Box</button><button class="b" data-add="wedge">Wedge</button><button class="b" data-add="dome">Dome</button><button class="b" data-add="arch">Arch</button><button class="b" data-add="spring">Spring</button><button class="b" data-add="star">Star</button><button class="b" data-add="heart">Heart</button><button class="b" data-add="gear">Gear</button><button class="b" data-add="plus">Plus</button><button class="b" data-add="egg">Egg</button><button class="b" data-add="teardrop">Teardrop</button><button class="b" data-add="gem">Gem</button><button class="b" data-cmd="text3d">3D Text</button><button class="b pri" data-cmd="stuffs">Stuffs ▾</button><button class="b" data-cmd="addattach">Attach point</button>
  </div>
  <div class="grp" id="libGrp"><small>My parts</small></div>
@@ -2892,7 +2893,7 @@ setTimeout(()=>{const r=new URLSearchParams(location.search).get('room');
 },1200);
 
 /* ---------- update banner: checks the live page for a newer build ---------- */
-const MB_VER='2026.12.21.1',MB_NOTE='⚛ Physics: Play/Pause, moving parts, per-part gravity, hinges and motors';
+const MB_VER='2026.12.23.1',MB_NOTE='🦴 Bones: Blender-style armatures — bind a body and pose it by rotating bones';
 const verOf=t=>{const m=t.match(/MB_VER='([^']+)',MB_NOTE='([^']*)'/);return m?{v:m[1],note:m[2]}:null};
 let updSeen='';
 async function checkUpdate(){
@@ -2983,6 +2984,117 @@ $('#amodal').addEventListener('click',e=>{
  if(r){$('#amodal').hidden=true;$('#cmodal').hidden=false;cbJoin(r.dataset.room,true,false)}
 });
 adInit();
+
+/* ---------- 🦴 Bones (armatures) + skinning: pose a sculpted body by rotating bones, like Blender ---------- */
+const BN={show:true,vis:[],sig:new Map(),wcache:new Map()};
+try{BN.show=localStorage.getItem('mb-bones-show')!=='0'}catch(e){}
+const isBone=o=>!!(o&&o.bone);
+function boneGeo(L){const w=L*.1,y=L*.1,P=[0,0,0, 0,L,0, w,y,w, -w,y,w, -w,y,-w, w,y,-w],I=[0,3,2, 0,4,3, 0,5,4, 0,2,5, 1,2,3, 1,3,4, 1,4,5, 1,5,2];
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();return g}
+function bnVisuals(){
+ for(const v of BN.vis){if(v.parent)v.parent.remove(v);v.geometry.dispose();v.material.dispose()}BN.vis=[];
+ if(!BN.show)return;
+ for(const o of objs){if(!isBone(o))continue;const n=N(o.id);if(!n)continue;
+  const m=new THREE.Mesh(boneGeo(o.bone.len||.5),new THREE.MeshBasicMaterial({color:0xb8c0cc,transparent:true,opacity:.75,depthTest:false,wireframe:false}));
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:0x1d2330,depthTest:false,transparent:true,opacity:.9}));
+  m.add(e);m.renderOrder=e.renderOrder=998;m.userData.boneOf=o.id;n.add(m);BN.vis.push(m)}
+}
+{const _bnRB=rebuildAll;rebuildAll=function(){_bnRB.apply(this,arguments);bnVisuals();BN.sig.clear()}}
+function boneRoot(o){while(o&&o.parent!=null&&isBone(byId(o.parent)))o=byId(o.parent);return o}
+function armBones(root){return[root,...descOf(root.id).filter(isBone)]}
+function addBone(extrude){
+ if(edit)exitEdit();const p=cur();
+ const b={id:nid++,name:uniqueName('Bone'),kind:'group',bone:{len:.5},vis:true,lock:false,open:true,parent:null,pos:[0,0,0],rot:[0,0,0],scl:[1,1,1]};
+ if(extrude&&isBone(p)){b.parent=p.id;b.pos=[0,p.bone.len||.5,0];b.bone.len=p.bone.len||.5}
+ else{const t=orbit.target;b.pos=[r4(t.x),r4(Math.max(0,t.y)),r4(t.z)];if(p&&!isBone(p)&&p.parent!=null)b.parent=null}
+ objs.push(b);rebuildAll();msel=new Set([b.id]);sel=null;select(b.id);commit();
+ toast(extrude?'🦴 Extruded a bone from the tip. Rotate it to aim it.':'🦴 Added a bone. Rotate it to aim it, then Extrude to make a chain.');
+}
+function humanSkeleton(){
+ if(edit)exitEdit();const o=cur();let H=1.75,base=new THREE.Vector3(orbit.target.x,0,orbit.target.z);
+ if(o&&!isBone(o)){const bb=new THREE.Box3().setFromObject(N(o.id));if(isFinite(bb.min.x)){H=Math.max(.1,bb.max.y-bb.min.y);base=new THREE.Vector3((bb.min.x+bb.max.x)/2,bb.min.y,(bb.min.z+bb.max.z)/2)}}
+ const s=H/1.75,made=[];
+ const B=(name,parent,pos,rot,len)=>{const b={id:nid++,name:uniqueName(name),kind:'group',bone:{len:r4(len*s)},vis:true,lock:false,open:false,parent,pos:pos.map(v=>r4(v*s)),rot,scl:[1,1,1]};objs.push(b);made.push(b.id);return b};
+ const hips=B('Hips',null,[0,0,0],[0,0,0],.12);hips.pos=[r4(base.x),r4(base.y+.95*s),r4(base.z)];hips.open=true;
+ const sp=B('Spine',hips.id,[0,.12,0],[0,0,0],.2),ch=B('Chest',sp.id,[0,.2,0],[0,0,0],.2),nk=B('Neck',ch.id,[0,.2,0],[0,0,0],.1);B('Head',nk.id,[0,.1,0],[0,0,0],.22);
+ for(const [S,sx] of [['L',1],['R',-1]]){
+  const sh=B('Shoulder '+S,ch.id,[sx*.04,.17,0],[0,0,-90*sx],.14),ua=B('Upper arm '+S,sh.id,[0,.14,0],[0,0,0],.28),fa=B('Forearm '+S,ua.id,[0,.28,0],[0,0,0],.26);B('Hand '+S,fa.id,[0,.26,0],[0,0,0],.1);
+  const th=B('Thigh '+S,hips.id,[sx*.1,0,0],[0,0,180],.45),sn=B('Shin '+S,th.id,[0,.45,0],[0,0,0],.43);B('Foot '+S,sn.id,[0,.43,0],[90,0,0],.15);
+ }
+ rebuildAll();msel=new Set([hips.id]);sel=null;select(hips.id);commit();
+ toast('🦴 Skeleton added'+(o&&!isBone(o)?' and sized to '+o.name:'')+'. Line the bones up with your body, then select the body + a bone → Bind.');
+}
+function bindSkin(){
+ if(edit)exitEdit();const ids=[...msel].map(byId).filter(Boolean),bone=ids.find(isBone),parts=ids.filter(o=>!isBone(o)&&!isG(o));
+ if(!bone||!parts.length)return toast('Select the body part(s), then Shift-select any bone of the skeleton, then Bind');
+ const root=boneRoot(bone),bones=armBones(root);
+ for(const o of parts){if(ancestors(o).some(isBone))return toast(o.name+' is inside a bone. Move it out of the skeleton first.')}
+ const rest={},restRot={},restPos={};for(const b of bones){const n=N(b.id);n.updateWorldMatrix(true,false);rest[b.id]=n.matrixWorld.toArray().map(x=>+x.toFixed(6));restRot[b.id]=b.rot.slice();restPos[b.id]=b.pos.slice()}
+ for(const o of parts){const n=N(o.id);n.updateWorldMatrix(true,false);o.skin={arm:root.id,bones:bones.map(b=>b.id),rest,restRot,restPos,meshRest:n.matrixWorld.toArray().map(x=>+x.toFixed(6))}}
+ BN.wcache.clear();rebuildAll();select(bone.id);commit();toast('🦴 Bound '+parts.length+' part'+(parts.length>1?'s':'')+' to '+bones.length+' bones. Rotate a bone to bend the body!');
+}
+function skinnedOf(rootId){return objs.filter(o=>o.skin&&o.skin.arm===rootId)}
+function unbindSkin(){const o=cur();const list=o&&o.skin?[o]:isBone(o)?skinnedOf(boneRoot(o).id):[];if(!list.length)return toast('Select a bound part (or a bone)');for(const k of list)delete k.skin;rebuildAll();select(sel);commit();toast('Unbound')}
+function bnRestPose(){const o=cur();const s=o&&o.skin?o.skin:isBone(o)?(skinnedOf(boneRoot(o).id)[0]||{}).skin:null;
+ if(isBone(o)&&!s){for(const b of armBones(boneRoot(o)))b.rot=[0,0,0];rebuildAll();select(sel);commit();return toast('Bones straightened')}
+ if(!s)return toast('Select a bone or a bound part');for(const id of s.bones){const b=byId(id);if(b&&s.restRot[id]){b.rot=s.restRot[id].slice();b.pos=s.restPos[id].slice()}}rebuildAll();select(sel);commit();toast('Back to the rest pose')}
+function bnApplyPose(){const o=cur();if(!o||!o.skin)return toast('Select a bound part');const m=meshes.get(o.id);if(!m)return;
+ const g=m.geometry;o.custom={p:Array.from(g.attributes.position.array,r4),i:g.index?Array.from(g.index.array):null};o.off=null;delete o.skin;rebuildAll();select(o.id);commit();toast('Pose baked into '+o.name+' (it is no longer bound)')}
+/* automatic weights + deformation */
+function skWeights(o,m,base){
+ const key=o.id+'|'+base.length+'|'+o.skin.bones.join(',');let W=BN.wcache.get(key);if(W)return W;
+ const s=o.skin,MR=new THREE.Matrix4().fromArray(s.meshRest),segs=[];
+ for(const id of s.bones){const b=byId(id);if(!s.rest[id])continue;const R=new THREE.Matrix4().fromArray(s.rest[id]),h=new THREE.Vector3().applyMatrix4(R),t=new THREE.Vector3(0,(b&&b.bone.len)||.5,0).applyMatrix4(R);segs.push({id,h,t})}
+ const n=base.length/3,idx=new Int32Array(n*3).fill(-1),w=new Float32Array(n*3),v=new THREE.Vector3(),ab=new THREE.Vector3(),av=new THREE.Vector3();
+ for(let i=0;i<n;i++){v.set(base[i*3],base[i*3+1],base[i*3+2]).applyMatrix4(MR);const best=[];
+  for(let k=0;k<segs.length;k++){const S=segs[k];ab.subVectors(S.t,S.h);av.subVectors(v,S.h);const L2=ab.lengthSq()||1e-9,u=Math.max(0,Math.min(1,av.dot(ab)/L2)),d=av.addScaledVector(ab,-u).length();best.push([k,d])}
+  best.sort((a,b)=>a[1]-b[1]);let tot=0;const top=best.slice(0,3),d0=top[0]?top[0][1]:1;
+  for(let j=0;j<top.length;j++){const d=top[j][1],ww=d<=d0*2.2+1e-4?1/Math.pow(d+1e-3,4):0;w[i*3+j]=ww;idx[i*3+j]=top[j][0];tot+=ww}
+  for(let j=0;j<3;j++)w[i*3+j]=tot>0?w[i*3+j]/tot:0}
+ W={idx,w,segs};BN.wcache.set(key,W);return W;
+}
+function skTick(){
+ requestAnimationFrame(skTick);
+ for(const o of objs){if(!o.skin)continue;const m=meshes.get(o.id);if(!m||!m.geometry)continue;if(edit&&ed&&ed.m===m)continue;
+  const s=o.skin,bn=s.bones.map(id=>N(id));if(bn.some(x=>!x))continue;
+  m.updateWorldMatrix(true,false);bn.forEach(x=>x.updateWorldMatrix(true,false));
+  const sig=bn.map(x=>x.matrixWorld.elements.map(e=>e.toFixed(4)).join(',')).join('|')+'#'+m.matrixWorld.elements.map(e=>e.toFixed(4)).join(',');
+  if(m.userData.skinGeo!==m.geometry){m.userData.skinBase=Float32Array.from(m.geometry.attributes.position.array);m.userData.skinGeo=m.geometry;BN.sig.delete(o.id)}
+  if(BN.sig.get(o.id)===sig)continue;BN.sig.set(o.id,sig);
+  const base=m.userData.skinBase,W=skWeights(o,m,base),MR=new THREE.Matrix4().fromArray(s.meshRest),invM=m.matrixWorld.clone().invert();
+  const Ms=W.segs.map(S=>{const R=new THREE.Matrix4().fromArray(s.rest[S.id]);return N(S.id).matrixWorld.clone().multiply(R.invert()).premultiply(invM).multiply(MR)}); // rest-local → current-local
+  const pa=m.geometry.attributes.position,arr=pa.array,v=new THREE.Vector3(),acc=new THREE.Vector3(),t=new THREE.Vector3(),n=base.length/3;
+  for(let i=0;i<n;i++){v.set(base[i*3],base[i*3+1],base[i*3+2]);acc.set(0,0,0);let any=false;
+   for(let j=0;j<3;j++){const k=W.idx[i*3+j],ww=W.w[i*3+j];if(k<0||ww<=0)continue;t.copy(v).applyMatrix4(Ms[k]);acc.addScaledVector(t,ww);any=true}
+   if(!any)acc.copy(v).applyMatrix4(invM.clone().multiply(MR));arr[i*3]=acc.x;arr[i*3+1]=acc.y;arr[i*3+2]=acc.z}
+  pa.needsUpdate=true;m.geometry.computeVertexNormals();m.geometry.computeBoundingSphere();
+ }
+ for(const v of BN.vis){const id=v.userData.boneOf;v.material.color.set(id===sel?0x4fc3ff:msel.has(id)?0x8fd8ff:0xb8c0cc)}
+}
+requestAnimationFrame(skTick);
+/* clicking a bone selects that bone (bones are drawn on top) */
+{const pick=e=>{if(!BN.show||!BN.vis.length||edit||(typeof PX!=='undefined'&&PX.run))return;const r=renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,camera);
+  const h=ray.intersectObjects(BN.vis,false)[0];if(!h)return;e.stopImmediatePropagation();const add=e.shiftKey||e.ctrlKey||e.metaKey||tapAdd;if(!add)msel.clear();select(h.object.userData.boneOf,add)};
+ let bd=null;vp.addEventListener('pointerdown',e=>{bd={x:e.clientX,y:e.clientY}},true);
+ vp.addEventListener('pointerup',e=>{if(bd&&Math.hypot(e.clientX-bd.x,e.clientY-bd.y)<6)pick(e);bd=null},true);}
+function bnProps(){
+ const P=$('#props');if(!P||edit)return;const o=cur();const ids=[...msel].map(byId).filter(Boolean),canBind=ids.some(isBone)&&ids.some(k=>!isBone(k)&&!isG(k));
+ const box=document.createElement('div');box.id='bnbox';
+ box.innerHTML=`<h3 class="s">🦴 Bones</h3>
+ <div class="tools"><button class="b" data-cmd="bnadd">Add bone</button>${isBone(o)?'<button class="b pri" data-cmd="bnext">Extrude bone</button>':''}<button class="b" data-cmd="bnhuman">Human skeleton</button>${canBind?'<button class="b pri" data-cmd="bnbind">Bind to bones</button>':''}</div>
+ ${isBone(o)?`<label class="f"><span>Bone length</span><input type="number" id="bnlen" step="0.05" min="0.01" value="${o.bone.len}"></label>`:''}
+ ${(o&&o.skin)||isBone(o)?`<div class="tools"><button class="b" data-cmd="bnrest">Rest pose</button>${o&&o.skin?'<button class="b" data-cmd="bnapply">Apply pose</button>':''}<button class="b" data-cmd="bnunbind">Unbind</button></div>`:''}
+ <label class="chk"><input type="checkbox" id="bnshow" ${BN.show?'checked':''}> Show bones (on top)</label>
+ <p class="mut">${o&&o.skin?'Bound to a skeleton: rotate its bones to bend it.':isBone(o)?'Rotate this bone to pose. Its children follow. Tap a bone to select it.':'Make a body (one sculpted mesh works best), add a Human skeleton, line the bones up inside it, select the body + Shift-select a bone, then Bind.'}</p>`;
+ P.appendChild(box);
+}
+{const _bnRP=renderProps;renderProps=function(){_bnRP();bnProps()}}
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='bnshow'){BN.show=t.checked;try{localStorage.setItem('mb-bones-show',BN.show?'1':'0')}catch(_){}bnVisuals();return}
+ if(t.id==='bnlen'){const o=cur();if(!isBone(o))return;const old=o.bone.len||.5,L=Math.max(.01,+t.value||old);o.bone.len=r4(L);
+  for(const c of objs)if(c.parent===o.id&&isBone(c)&&Math.abs(c.pos[1]-old)<1e-3&&Math.abs(c.pos[0])<1e-3&&Math.abs(c.pos[2])<1e-3)c.pos[1]=r4(L);rebuildAll();select(o.id);commit()}});
+Object.assign(CMD,{bnadd:()=>addBone(false),bnext:()=>addBone(true),bnhuman:humanSkeleton,bnbind:bindSkin,bnunbind:unbindSkin,bnrest:bnRestPose,bnapply:bnApplyPose});
+bnVisuals();
 
 /* ---------- ⚛ Physics: Play / Pause / Stop, per-part solid/moving/ghost, per-part gravity, joints with motors (cannon.js) ---------- */
 const PX={on:false,run:false,paused:false,world:null,bodies:[],byMesh:new Map(),cons:[],g:9.8,floor:true,raf:0,last:0};
